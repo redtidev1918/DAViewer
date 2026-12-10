@@ -9,7 +9,7 @@
 
 ## 开放事项
 
-- **T-016 / REG-030：Android 第三方登录白屏与 OAuth/Web Session 衔接。** 用户已复现 Google 登录白屏。Issue #156 报告 `ERR_CONNECTION_CLOSED`；2026-12-10 日志另证明 OAuth 可成功而首次 Web Session 未持久化，重新进入 WebView 后才恢复。根因、修复和设备验收未完成。
+- **T-016 / REG-030：Android 第三方登录白屏与 OAuth/Web Session 衔接。** 用户已明确白屏发生在 Google 账号选择和授权完成、返回 DeviantArt 页面时。Issue #156 另报告 `/oauth2/authorize` 的 `ERR_CONNECTION_CLOSED`；2026-12-10 日志证明 callback/token 成功、返回 `/` 后未记录 verified identity/CSRF，重新进入 WebView 后才恢复。callback 多钩子处理与重复首页导航是待验证的源码风险，不是已确认根因。根因、修复和设备验收未完成。
 - `Android Verified`（v0.5.22+ 实机回归）与 `Original Incident Verified` 仍为 PENDING：缺少对应原始保留账号设备证据，见 `docs/agent-tasks/session-recovery/STATUS.md`。
 - 回归目录中 `Partial` 条目与其他「Evidence still required」项目待补证据（`docs/regressions/README.md`）。
 
