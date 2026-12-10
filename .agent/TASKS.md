@@ -16,8 +16,8 @@
 | T-012 | 作者查询不再局限关注列表 | DONE | PR #152 已合并，PR #153 版本 CI 与三平台候选通过；精确查询范围和账号证据边界见 [REG-028](../docs/regressions/028-global-user-lookup.md)。 |
 | T-013 | 搜索修复 0.7.1 发布与核验 | DONE | PR #153 与正式发布运行成功；三平台资产、digest、元数据及中英文线上下载页已核验，见 [REG-028](../docs/regressions/028-global-user-lookup.md)。 |
 | T-014 | 搜索历史扩容与列表交互优化 | DONE | 本地 Code Verified；658 测试、旧代码 9 项失败与原生渲染证据见 [REG-029](../docs/regressions/029-search-history-list.md)。用户已恢复发布授权，交付跟进见 T-015。 |
-
 | T-015 | 搜索历史与标签记录 0.7.2 发布 | IN_PROGRESS | 用户已恢复发版部署授权；按 notes-first 跟进 PR、CI、正式资产与线上下载页。 |
+| T-016 | Android 第三方登录白屏与 OAuth/Web Session 衔接回归 | IN_PROGRESS | 用户已复现 Android Google 登录白屏；Issue #156 报告 `ERR_CONNECTION_CLOSED`；2026-12-10 诊断日志证明一次 OAuth 成功但首次 Web Session 未持久化、重新进入 WebView 后恢复。调查基线见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。根因、修复和设备验收均未完成。 |
 
 ## 更新规则
 
