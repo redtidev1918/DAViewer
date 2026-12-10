@@ -175,11 +175,13 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
     _authorizeUri = null;
   }
 
+  // Android provides separate Dart wrappers for onWebViewCreated and for
+  // later events. Both wrappers refer to the same platform controller.
   bool _ownsController(InAppWebViewController controller) =>
       mounted &&
       !_closed &&
       _route?.isActive != false &&
-      identical(_controller, controller);
+      identical(_controller?.platform, controller.platform);
 
   void _loadAuthRequest(InAppWebViewController controller, Uri uri) {
     AppLogger.instance.info(

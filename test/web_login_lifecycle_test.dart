@@ -214,7 +214,9 @@ final class _LifecycleWidget extends PlatformInAppWebViewWidget {
           ),
         ),
       );
-      platform.controller = controller;
+      // Android constructs one wrapper for onWebViewCreated and caches a
+      // second wrapper around the same platform controller for later events.
+      platform.controller = params.controllerFromPlatform!(controller.platform);
       platform.params = params;
       params.onWebViewCreated?.call(controller);
     }
@@ -382,13 +384,15 @@ void registerLogoutLoginTest(String failure) {
         container.dispose();
         // Drain the history write queue before removing its directory: a
         // still-open history file makes the recursive delete fail on Windows.
-        // This awaits inside the widget zone, where the queue's continuations
-        // are scheduled; runAsync would leave them undrained.
-        await history.flush();
-        await tester.runAsync(() async {
-          await bridge.dispose();
+        // Continue pumping the widget zone while native and file operations
+        // complete so both queues can finish during parallel suite runs.
+        await _runWithWidgetMicrotasks(tester, history.flush);
+        await _runWithWidgetMicrotasks(tester, bridge.dispose);
+        await _runWithWidgetMicrotasks(tester, () async {
           await native.events.close();
-          await logger.dispose();
+        });
+        await _runWithWidgetMicrotasks(tester, logger.dispose);
+        await tester.runAsync(() async {
           messenger.setMockMethodCallHandler(paths, null);
           messenger.setMockMethodCallHandler(secure, null);
           await directory.delete(recursive: true);
@@ -556,7 +560,6 @@ void registerLogoutLoginTest(String failure) {
         final url = WebUri(callback.toString());
         params.onLoadStart!(controller, url);
         params.onUpdateVisitedHistory!(controller, url, false);
-        native.events.add(callback);
         if (failure == 'web_first') {
           params.onLoadStop!(controller, platform.url);
         }
@@ -573,6 +576,7 @@ void registerLogoutLoginTest(String failure) {
       expect(endpoint.exchanges, 1);
       expect(auth.state.account?.username, 'artist');
       expect(auth.state.oauthSignedIn, isTrue);
+      native.events.add(callback);
       await tester.pump();
       expect(
         platform.launches.where((uri) => uri.path == '/'),
@@ -777,12 +781,13 @@ void registerLogoutLoginTest(String failure) {
       );
       expect(log, contains('callback received path=/callback'));
       expect('callback received path=/callback'.allMatches(log!).length, 1);
-      if (failure == 'native_callback') {
-        expect(
-          log,
-          contains('callback received path=/callback channel=native'),
-        );
-      }
+      final callbackChannel = failure == 'native_callback'
+          ? 'native'
+          : 'embedded';
+      expect(
+        log,
+        contains('callback received path=/callback channel=$callbackChannel'),
+      );
       expect(log, contains('oauth.callback.validated'));
       expect(log, contains('oauth.session.saved'));
       expect(log, contains('reason=login_completed'));

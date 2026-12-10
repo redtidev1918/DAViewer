@@ -9,7 +9,7 @@
 
 ## 开放事项
 
-- **T-016 / REG-030：Android 第三方登录白屏与 OAuth/Web Session 衔接。** 已复现旧回调抢占和多钩子导致的额外首页导航，修复候选及验证边界见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。Google 授权后实际白屏及 Issue #156 的连接关闭仍需设备证据。
+- **T-016 / REG-030：Android 第三方登录白屏与 OAuth/Web Session 衔接。** 已复现旧回调抢占和多钩子导致的额外首页导航，代码门禁通过。独立 ARM64 Debug 候选已安装到真机并进入登录页。修复和验收范围见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。Google 授权后实际白屏及 Issue #156 的连接关闭仍需设备证据。
 - `Android Verified`（v0.5.22+ 实机回归）与 `Original Incident Verified` 仍为 PENDING：缺少对应原始保留账号设备证据，见 `docs/agent-tasks/session-recovery/STATUS.md`。
 - 回归目录中 `Partial` 条目与其他「Evidence still required」项目待补证据（`docs/regressions/README.md`）。
 

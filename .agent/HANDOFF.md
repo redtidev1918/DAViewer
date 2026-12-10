@@ -6,7 +6,7 @@
 
 - 分支 `codex/android-google-login-handoff`，以远端 `main` 的 `46938a1` 为基线。分支变更与基线失败证据见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
 - Flutter 格式门禁、analyze、231 项定向测试和 664 项全量测试通过。旧基线独立复现错误事务抢占和一次回调触发三次首页加载。
-- Android ARM64 Debug 独立候选构建与原设备验收进行中。Android Verified、Original Incident Verified、CI 和正式发布验收均未执行。Issue #156 保持 Open。
+- 独立 ARM64 Debug APK 已安装。补齐缺失的 Java 插件注册类后，r2 进入 Google 授权，但用户确认返回时白屏。Android 插件的创建事件和导航事件使用同一个原生控制器的不同 Dart 包装对象，r2 因比较外层对象而丢弃真实事件。基线复现、修复和候选元数据见 [REG-030 候选与设备记录](../docs/regressions/030-android-social-login-web-session-handoff.md#android-candidate-and-device-evidence)。Original Incident Verified、CI 和正式发布验收未执行。Issue #156 保持 Open。
 
 ### 2026-12-10 Android Google 登录白屏位置进一步确认
 

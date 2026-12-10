@@ -145,3 +145,21 @@ This demonstrates recovery after reopening the WebView, but it is not evidence t
 ## Current disposition
 
 Keep [Issue #156](https://github.com/redtidev1918/DAViewer/issues/156) open pending the original reporter's path. The host reproduction demonstrates callback misrouting and redundant navigation. Device evidence is required to attribute the return-page white screen or `/oauth2/authorize` connection closure to either defect.
+
+## Android candidate and device evidence
+
+| Item | Observed value |
+| --- | --- |
+| Source commit | `af9e91ad4a3dcc012c1de2d828192c905d053c95` |
+| APK | `DAViewer-REG030-0.7.2-af9e91a-arm64-debug-r2.apk` |
+| Package | `app.daviewer.reg030`, `0.7.2` / version code `241`, `arm64-v8a`, debuggable |
+| APK SHA-256 | `1ea10cf9f26a68e52a3748a40292dd10315db886e0402bffc997b29d04ad5b90` |
+| Verified signing certificate SHA-256 | `77a889015d397b06521984211a476254f92d272c9e600ce891556db17be67222` (Android Debug) |
+| Connected physical device | `2604FRK1EC`, Android 17 / API 37, Android System WebView `158.0.8127.92`, Chrome `158.0.8127.107` |
+| Device network | Cellular transport. Android global HTTP proxy was unset before launch. During the Google attempt the phone showed VPN active and the app detected a proxy. Chrome comparison remains pending. |
+
+The isolated build used an app ID suffix, a distinct launcher label, and ARM64-only native packaging. Gradle downloads failed repeatedly on host TLS and read timeouts. The successful build used the source-locked dependencies, a loopback artifact relay, and locally staged engine/compiler artifacts checked against the upstream object hashes. The repo's Android build configuration and release signing setup were left intact.
+
+The first ADB install returned `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`. After the owner allowed USB installation, the candidate installed alongside the released app. The first APK (`bdf0a4e45c057cceba90953bda374881ed9d17763da1eeaf8ba0ed590cb43ee2`) exited before the login page with native `SIGSEGV` in `libdartjni.so`. The device logged `ClassNotFoundException` for `io.flutter.plugins.GeneratedPluginRegistrant` immediately before the JNI initialization failure. The Windows plugin-registration step had produced a Dart registrant and resolved dependencies, while the isolated Android build lacked the generated Java registrant. The isolated rebuild included that registrant for the same locked Android plugin set and verified its presence in the APK dex. The replacement installed over the candidate package and reached `/web-login` with `oauth=signedOut`, `restore skipped reason=no_persisted_cookies`, and the expected `buildRevision`. The production package remained installed.
+
+The owner reached Google two-step verification and reported a white screen on return with the r2 APK. DAViewer dispatched `/oauth2/authorize` to the embedded controller at 16:58:33, then logged the observer deadline. It recorded neither navigation-hook events nor an accepted callback during the return. Inspection of the locked `flutter_inappwebview_android` source showed that it creates one Dart wrapper for `onWebViewCreated` and a separate wrapper for navigation events around the same platform controller. This candidate compared the wrappers by identity and dropped events from the second wrapper. The synthetic WebView host was adjusted to use two wrappers as Android does. On the r2 source it lost embedded callback delivery and timed out waiting to close. Comparing the underlying platform controller preserves the rejection of events from a replaced WebView. The wrapper comparison was introduced in the candidate and the trace does not identify the original 0.7.2 white-screen mechanism.
