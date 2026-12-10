@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -47,6 +49,8 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
   );
 
   InAppWebViewController? _controller;
+  InAppWebViewController? _popupController;
+  int? _popupWindowId;
   BrowserSessionObserver? _sessionObserver;
   bool _homeNavigationRequested = false;
   late final WebSessionStatusController _sessionStatus;
@@ -103,6 +107,7 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
         }
         _authorizeUri = uri;
         _returningFromCallback = false;
+        _closeAuthorizationPopup();
         final controller = _controller;
         if (controller != null) _loadAuthRequest(controller, uri);
       });
@@ -114,6 +119,7 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
           return;
         }
         _returningFromCallback = true;
+        _closeAuthorizationPopup();
         final controller = _controller;
         if (controller != null) _loadCallbackHome(controller);
       });
@@ -183,6 +189,130 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
       _route?.isActive != false &&
       identical(_controller?.platform, controller.platform);
 
+  bool _ownsPopupController(InAppWebViewController controller) =>
+      mounted &&
+      !_closed &&
+      _route?.isActive != false &&
+      identical(_popupController?.platform, controller.platform);
+
+  Future<bool> _openAuthorizationPopup(
+    InAppWebViewController controller,
+    CreateWindowAction action,
+  ) async {
+    if (!_ownsController(controller) ||
+        _authorizeUri == null ||
+        _returningFromCallback) {
+      return false;
+    }
+    final url = action.request.url;
+    AppLogger.instance.info(
+      'webview',
+      'authorization popup requested gesture=${action.hasGesture} ${_diagnosticLocation(url)}',
+    );
+    if (_popupWindowId != null ||
+        _mainFrameUrl?.host != _homeUri.host ||
+        action.hasGesture != true ||
+        (url != null &&
+            url.scheme != 'https' &&
+            url.toString() != 'about:blank')) {
+      return false;
+    }
+    AppLogger.instance.info(
+      'webview',
+      'authorization popup opened window=${action.windowId}',
+    );
+    setState(() => _popupWindowId = action.windowId);
+    return true;
+  }
+
+  void _closeAuthorizationPopup() {
+    if (_popupWindowId == null) return;
+    AppLogger.instance.info(
+      'webview',
+      'authorization popup closed window=$_popupWindowId',
+    );
+    setState(() {
+      _popupWindowId = null;
+      _popupController = null;
+    });
+  }
+
+  Widget _withAuthorizationPopup(Widget opener) {
+    final windowId = _popupWindowId;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        opener,
+        if (windowId != null)
+          InAppWebView(
+            key: ValueKey('web-login-popup-$windowId'),
+            // Attach the actual WebView window opened by the official page.
+            // Loading its URL manually would discard window.opener.
+            windowId: windowId,
+            initialSettings: InAppWebViewSettings(
+              javaScriptEnabled: true,
+              useShouldOverrideUrlLoading: true,
+              useOnRenderProcessGone: Platform.isAndroid,
+              regexToCancelSubFramesLoading: r'^dakit://oauth(?:[/?#].*)?$',
+            ),
+            onWebViewCreated: (controller) {
+              if (mounted && _popupWindowId == windowId) {
+                _popupController = controller;
+              }
+            },
+            shouldOverrideUrlLoading: _callbackPolicy,
+            onLoadStart: (controller, url) {
+              if (_ownsPopupController(controller)) {
+                _handlePossibleOAuthCallback(controller, url);
+              }
+            },
+            onUpdateVisitedHistory: (controller, url, _) {
+              if (_ownsPopupController(controller)) {
+                _handlePossibleOAuthCallback(controller, url);
+              }
+            },
+            onLoadStop: (controller, url) {
+              if (!_ownsPopupController(controller)) return;
+              AppLogger.instance.info(
+                'webview',
+                'authorization popup load stop ${_diagnosticLocation(url)}',
+              );
+              if (url?.host == 'accounts.google.com' &&
+                  url?.path == '/gsi/transform') {
+                unawaited(_recordPopupOpener(controller));
+              }
+            },
+            onCloseWindow: (controller) {
+              if (_ownsPopupController(controller)) _closeAuthorizationPopup();
+            },
+            onRenderProcessGone: (controller, _) {
+              if (_ownsPopupController(controller)) _closeAuthorizationPopup();
+            },
+          ),
+      ],
+    );
+  }
+
+  Future<void> _recordPopupOpener(InAppWebViewController controller) async {
+    try {
+      final present = await controller.evaluateJavascript(
+        source: '!!window.opener',
+      );
+      if (!_ownsPopupController(controller)) return;
+      AppLogger.instance.info(
+        'webview',
+        'Google return popup opener=${present is bool ? present : 'unknown'}',
+      );
+    } on Object catch (error) {
+      if (_ownsPopupController(controller)) {
+        AppLogger.instance.warning(
+          'webview',
+          'Google return popup opener unavailable errorType=${error.runtimeType}',
+        );
+      }
+    }
+  }
+
   void _loadAuthRequest(InAppWebViewController controller, Uri uri) {
     AppLogger.instance.info(
       'webview',
@@ -223,10 +353,26 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
       return false;
     }
     final authorize = _authorizeUri;
-    if (_ownsController(controller) && authorize != null) {
+    if (authorize != null &&
+        (_ownsController(controller) || _ownsPopupController(controller))) {
       _bridge?.addCallback(uri, authorize: authorize);
     }
     return true;
+  }
+
+  Future<NavigationActionPolicy> _callbackPolicy(
+    InAppWebViewController controller,
+    NavigationAction action,
+  ) async {
+    final uri = action.request.url;
+    if (action.isForMainFrame == false &&
+        uri?.scheme == 'dakit' &&
+        uri?.host == 'oauth') {
+      return NavigationActionPolicy.CANCEL;
+    }
+    return _handlePossibleOAuthCallback(controller, uri)
+        ? NavigationActionPolicy.CANCEL
+        : NavigationActionPolicy.ALLOW;
   }
 
   void _loadCallbackHome(InAppWebViewController controller) {
@@ -262,6 +408,10 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
 
   void _refresh() {
     AppLogger.instance.info('webview', 'manual refresh requested');
+    if (_popupController case final popup?) {
+      unawaited(_navigate(popup.reload, source: 'oauth_popup_refresh'));
+      return;
+    }
     _navSource = 'manual_refresh';
     final retry = _failedNavigation;
     final controller = _controller;
@@ -614,8 +764,10 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
             tooltip: s.done,
             // Shares the idempotent close path: if the automatic close already
             // fired (or is about to), this tap must not pop a second route.
-            onPressed: () => _requestClose(reason: 'manual_done'),
-            icon: const Icon(Icons.check),
+            onPressed: _popupWindowId == null
+                ? () => _requestClose(reason: 'manual_done')
+                : _closeAuthorizationPopup,
+            icon: Icon(_popupWindowId == null ? Icons.check : Icons.close),
           ),
         ],
         bottom: _loading
@@ -628,203 +780,221 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
               )
             : null,
       ),
-      body: Column(
-        children: <Widget>[
-          if (_challengeBlocked)
-            _LoginChallengeBanner(
-              message: s.webLoginChallengeExceeded,
-              refreshLabel: s.refresh,
-              onRefresh: _refresh,
-            ),
-          if (_failedNavigation != null)
-            _LoginErrorBanner(message: s.loginBrowserOpenFailed),
-          if (_rendererGone)
-            _LoginErrorBanner(message: s.loginBrowserOpenFailed),
-          if (_closeAfterReport)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(s.syncingAfterLogin),
-            ),
-          if (_webVerificationDeadlineExceeded &&
-              auth.oauthSignedIn &&
-              auth.account != null)
-            _LoginErrorBanner(
-              message: '${s.loginSuccess} ${s.recommendedSessionUnverified}',
-            ),
-          if (auth.error != null)
-            _LoginErrorBanner(
-              message: friendlyLoginErrorMessage(auth.error!, s),
-            ),
-          if (!auth.oauthSignedIn) _VerificationHint(s: s),
-          Expanded(
-            child: ColoredBox(
-              color: theme.scaffoldBackgroundColor,
-              child: !_cookiesReady
-                  ? const Center(child: CircularProgressIndicator())
-                  : _rendererGone
-                  ? const SizedBox.expand()
-                  : InAppWebView(
-                      // A stable key keeps one WebView/controller across sibling
-                      // banner insertions. Without it, showing the challenge or
-                      // verification hint would shift child slots and recreate
-                      // the WebView, which reloads deviantart.com and can feed a
-                      // challenge into an automatic reload loop.
-                      key: ValueKey('web-login-webview-$_webViewGeneration'),
-                      initialUrlRequest: _authorizeUri == null
-                          ? URLRequest(
-                              url: WebUri(
-                                (auth.oauthSignedIn ? _homeUri : _loginUri)
-                                    .toString(),
-                              ),
-                            )
-                          : null,
-                      initialSettings: InAppWebViewSettings(
-                        javaScriptEnabled: true,
-                        useShouldOverrideUrlLoading: true,
-                        useOnRenderProcessGone: Platform.isAndroid,
-                        regexToCancelSubFramesLoading:
-                            r'^dakit://oauth(?:[/?#].*)?$',
-                        // Android must present its real WebView UA: forcing a
-                        // desktop Chrome UA on Android makes PerimeterX treat the
-                        // WebView as an emulated browser and loop the login page
-                        // into a challenge lock. Desktop keeps the desktop UA.
-                        userAgent: webLoginUserAgent(
-                          isAndroid: Platform.isAndroid,
-                        ),
-                        // Keep the WebView opaque: transparentBackground forces software
-                        // compositing on Android, which causes severe jank when the soft
-                        // keyboard resizes the surface.
-                      ),
-                      onWebViewCreated: (controller) {
-                        if (!mounted || _closed) return;
-                        AppLogger.instance.info(
-                          'webview',
-                          'controller created generation=$_webViewGeneration',
-                        );
-                        if (Platform.isAndroid && _webViewGeneration == 0) {
-                          unawaited(_recordAndroidWebViewPackage());
-                        }
-                        _reportSeq++;
-                        _navigationOperation++;
-                        _sessionObserver?.dispose();
-                        _controller = controller;
-                        _sessionObserver = BrowserSessionObserver(
-                          read: () => readBrowserSessionEvidence(
-                            getUrl: () async =>
-                                (await controller.getUrl())?.uriValue,
-                            evaluate: () => controller.evaluateJavascript(
-                              source: browserSessionEvidenceScript,
-                            ),
-                            getHtml: controller.getHtml,
+      body: _withAuthorizationPopup(
+        Column(
+          children: <Widget>[
+            if (_challengeBlocked)
+              _LoginChallengeBanner(
+                message: s.webLoginChallengeExceeded,
+                refreshLabel: s.refresh,
+                onRefresh: _refresh,
+              ),
+            if (_failedNavigation != null)
+              _LoginErrorBanner(message: s.loginBrowserOpenFailed),
+            if (_rendererGone)
+              _LoginErrorBanner(message: s.loginBrowserOpenFailed),
+            if (_closeAfterReport)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(s.syncingAfterLogin),
+              ),
+            if (_webVerificationDeadlineExceeded &&
+                auth.oauthSignedIn &&
+                auth.account != null)
+              _LoginErrorBanner(
+                message: '${s.loginSuccess} ${s.recommendedSessionUnverified}',
+              ),
+            if (auth.error != null)
+              _LoginErrorBanner(
+                message: friendlyLoginErrorMessage(auth.error!, s),
+              ),
+            if (!auth.oauthSignedIn) _VerificationHint(s: s),
+            Expanded(
+              child: ColoredBox(
+                color: theme.scaffoldBackgroundColor,
+                child: !_cookiesReady
+                    ? const Center(child: CircularProgressIndicator())
+                    : _rendererGone
+                    ? const SizedBox.expand()
+                    : InAppWebView(
+                        // A stable key keeps one WebView/controller across sibling
+                        // banner insertions. Without it, showing the challenge or
+                        // verification hint would shift child slots and recreate
+                        // the WebView, which reloads deviantart.com and can feed a
+                        // challenge into an automatic reload loop.
+                        key: ValueKey('web-login-webview-$_webViewGeneration'),
+                        initialUrlRequest: _authorizeUri == null
+                            ? URLRequest(
+                                url: WebUri(
+                                  (auth.oauthSignedIn ? _homeUri : _loginUri)
+                                      .toString(),
+                                ),
+                              )
+                            : null,
+                        initialSettings: InAppWebViewSettings(
+                          javaScriptEnabled: true,
+                          useShouldOverrideUrlLoading: true,
+                          useOnRenderProcessGone: Platform.isAndroid,
+                          supportMultipleWindows:
+                              defaultTargetPlatform == TargetPlatform.android,
+                          regexToCancelSubFramesLoading:
+                              r'^dakit://oauth(?:[/?#].*)?$',
+                          // Android must present its real WebView UA: forcing a
+                          // desktop Chrome UA on Android makes PerimeterX treat the
+                          // WebView as an emulated browser and loop the login page
+                          // into a challenge lock. Desktop keeps the desktop UA.
+                          userAgent: webLoginUserAgent(
+                            isAndroid: Platform.isAndroid,
                           ),
-                          onEvidence: (page, navigationSequence) {
-                            if (!_ownsController(controller)) return;
-                            AppLogger.instance.info(
-                              'webview',
-                              'browser recoveryId=${_sessionStatus.recoveryId} host=visible classification=${page.classification} identitySource=${page.identitySource} csrfPresent=${page.csrf.isNotEmpty} document=${navigationSequence.committedDocument} epoch=${navigationSequence.invalidation}',
-                            );
-                            if (page.blocked) {
-                              _sessionStatus.markLocked();
-                              setState(() => _challengeBlocked = true);
-                              return;
-                            }
-                            unawaited(_reportWebSession(page));
-                          },
-                          onDeadline: () {
-                            AppLogger.instance.info(
-                              'webview',
-                              'browser recoveryId=${_sessionStatus.recoveryId} host=visible completed reason=deadline',
-                            );
-                            if (!_ownsController(controller) ||
-                                _serverConfirmedWebSession) {
-                              return;
-                            }
-                            // Fence reports already awaiting a native read.
-                            // OAuth success remains valid, but the missing
-                            // Web identity is a recoverable verification
-                            // failure, not an endless success overlay.
-                            _reportSeq++;
-                            setState(() {
-                              _closeAfterReport = false;
-                              _webVerificationDeadlineExceeded = true;
-                            });
-                          },
-                        );
-                        final authorize = _authorizeUri;
-                        if (_returningFromCallback) {
-                          _loadCallbackHome(controller);
-                        } else if (authorize != null) {
+                          // Keep the WebView opaque: transparentBackground forces software
+                          // compositing on Android, which causes severe jank when the soft
+                          // keyboard resizes the surface.
+                        ),
+                        onWebViewCreated: (controller) {
+                          if (!mounted || _closed) return;
+                          AppLogger.instance.info(
+                            'webview',
+                            'controller created generation=$_webViewGeneration',
+                          );
+                          if (Platform.isAndroid && _webViewGeneration == 0) {
+                            unawaited(_recordAndroidWebViewPackage());
+                          }
+                          _reportSeq++;
+                          _navigationOperation++;
+                          _sessionObserver?.dispose();
+                          _controller = controller;
+                          _sessionObserver = BrowserSessionObserver(
+                            read: () => readBrowserSessionEvidence(
+                              getUrl: () async =>
+                                  (await controller.getUrl())?.uriValue,
+                              evaluate: () => controller.evaluateJavascript(
+                                source: browserSessionEvidenceScript,
+                              ),
+                              getHtml: controller.getHtml,
+                            ),
+                            onEvidence: (page, navigationSequence) {
+                              if (!_ownsController(controller)) return;
+                              AppLogger.instance.info(
+                                'webview',
+                                'browser recoveryId=${_sessionStatus.recoveryId} host=visible classification=${page.classification} identitySource=${page.identitySource} csrfPresent=${page.csrf.isNotEmpty} document=${navigationSequence.committedDocument} epoch=${navigationSequence.invalidation}',
+                              );
+                              if (page.blocked) {
+                                _sessionStatus.markLocked();
+                                setState(() => _challengeBlocked = true);
+                                return;
+                              }
+                              unawaited(_reportWebSession(page));
+                            },
+                            onDeadline: () {
+                              AppLogger.instance.info(
+                                'webview',
+                                'browser recoveryId=${_sessionStatus.recoveryId} host=visible completed reason=deadline',
+                              );
+                              if (!_ownsController(controller) ||
+                                  _serverConfirmedWebSession) {
+                                return;
+                              }
+                              // Fence reports already awaiting a native read.
+                              // OAuth success remains valid, but the missing
+                              // Web identity is a recoverable verification
+                              // failure, not an endless success overlay.
+                              _reportSeq++;
+                              setState(() {
+                                _closeAfterReport = false;
+                                _webVerificationDeadlineExceeded = true;
+                              });
+                            },
+                          );
+                          final authorize = _authorizeUri;
+                          if (_returningFromCallback) {
+                            _loadCallbackHome(controller);
+                          } else if (authorize != null) {
+                            _sessionObserver?.navigationStarted(loading: true);
+                            _sessionObserver?.start();
+                            _loadAuthRequest(controller, authorize);
+                          } else {
+                            _sessionObserver?.start();
+                          }
+                        },
+                        shouldOverrideUrlLoading: _callbackPolicy,
+                        onCreateWindow:
+                            defaultTargetPlatform == TargetPlatform.android
+                            ? _openAuthorizationPopup
+                            : null,
+                        onLoadStart: (controller, url) {
+                          if (!_ownsController(controller)) return;
+                          if (_handlePossibleOAuthCallback(controller, url)) {
+                            return;
+                          }
+                          _reportSeq++;
+                          _mainFrameUrl = url?.uriValue;
                           _sessionObserver?.navigationStarted(loading: true);
-                          _sessionObserver?.start();
-                          _loadAuthRequest(controller, authorize);
-                        } else {
-                          _sessionObserver?.start();
-                        }
-                      },
-                      shouldOverrideUrlLoading:
-                          (controller, navigationAction) async {
-                            final uri = navigationAction.request.url;
-                            if (navigationAction.isForMainFrame == false &&
-                                uri?.scheme == 'dakit' &&
-                                uri?.host == 'oauth') {
-                              return NavigationActionPolicy.CANCEL;
-                            }
-                            if (_handlePossibleOAuthCallback(controller, uri)) {
-                              return NavigationActionPolicy.CANCEL;
-                            }
-                            return NavigationActionPolicy.ALLOW;
-                          },
-                      onLoadStart: (controller, url) {
-                        if (!_ownsController(controller)) return;
-                        if (_handlePossibleOAuthCallback(controller, url)) {
-                          return;
-                        }
-                        _reportSeq++;
-                        _mainFrameUrl = url?.uriValue;
-                        _sessionObserver?.navigationStarted(loading: true);
-                        if (_sessionObserver?.isDisposed == true &&
-                            url?.host == _homeUri.host &&
-                            !_serverConfirmedWebSession) {
-                          _webVerificationDeadlineExceeded = false;
-                          _sessionObserver?.restart();
-                        }
-                        _navSeq += 1;
-                        AppLogger.instance.info(
-                          'webview',
-                          'nav seq=$_navSeq event=load_start '
-                              'source=$_navSource ${_diagnosticLocation(url)}',
-                        );
-                        // Any later load with no app action is a server redirect
-                        // (for example PerimeterX looping /users/login).
-                        _navSource = 'server_redirect';
-                        if (mounted) setState(() => _loading = true);
-                      },
-                      onLoadStop: (controller, url) {
-                        if (!_ownsController(controller) ||
-                            url?.scheme == 'dakit' ||
-                            _failedNavigation != null) {
-                          return;
-                        }
-                        if (_returningFromCallback &&
-                            url?.host != _homeUri.host) {
-                          return;
-                        }
-                        _sessionObserver?.navigationCommitted();
-                        AppLogger.instance.info(
-                          'webview',
-                          'load stop ${_diagnosticLocation(url)}',
-                        );
-                        if (_returningFromCallback) {
-                          unawaited(_recordReturnDocument(controller, url));
-                        }
-                        if (mounted) setState(() => _loading = false);
-                        // Report from any deviantart.com page. A sequence counter makes
-                        // the latest page win, so an earlier anonymous page (login) cannot
-                        // overwrite a later signed-in page (home).
-                        final uri = url;
-                        if (uri != null && uri.host == 'www.deviantart.com') {
-                          unawaited(_detectChallenge(controller));
                           if (_sessionObserver?.isDisposed == true &&
+                              url?.host == _homeUri.host &&
+                              !_serverConfirmedWebSession) {
+                            _webVerificationDeadlineExceeded = false;
+                            _sessionObserver?.restart();
+                          }
+                          _navSeq += 1;
+                          AppLogger.instance.info(
+                            'webview',
+                            'nav seq=$_navSeq event=load_start '
+                                'source=$_navSource ${_diagnosticLocation(url)}',
+                          );
+                          // Any later load with no app action is a server redirect
+                          // (for example PerimeterX looping /users/login).
+                          _navSource = 'server_redirect';
+                          if (mounted) setState(() => _loading = true);
+                        },
+                        onLoadStop: (controller, url) {
+                          if (!_ownsController(controller) ||
+                              url?.scheme == 'dakit' ||
+                              _failedNavigation != null) {
+                            return;
+                          }
+                          if (_returningFromCallback &&
+                              url?.host != _homeUri.host) {
+                            return;
+                          }
+                          _sessionObserver?.navigationCommitted();
+                          AppLogger.instance.info(
+                            'webview',
+                            'load stop ${_diagnosticLocation(url)}',
+                          );
+                          if (_returningFromCallback) {
+                            unawaited(_recordReturnDocument(controller, url));
+                          }
+                          if (mounted) setState(() => _loading = false);
+                          // Report from any deviantart.com page. A sequence counter makes
+                          // the latest page win, so an earlier anonymous page (login) cannot
+                          // overwrite a later signed-in page (home).
+                          final uri = url;
+                          if (uri != null && uri.host == 'www.deviantart.com') {
+                            unawaited(_detectChallenge(controller));
+                            if (_sessionObserver?.isDisposed == true &&
+                                !_serverConfirmedWebSession) {
+                              if (mounted) {
+                                setState(
+                                  () =>
+                                      _webVerificationDeadlineExceeded = false,
+                                );
+                              }
+                              _sessionObserver?.restart();
+                            } else {
+                              unawaited(_sessionObserver?.sample());
+                            }
+                          }
+                        },
+                        onUpdateVisitedHistory: (controller, url, isReload) {
+                          if (!_ownsController(controller)) return;
+                          if (_handlePossibleOAuthCallback(controller, url)) {
+                            return;
+                          }
+                          _reportSeq++;
+                          _sessionObserver?.navigationStarted();
+                          if (_sessionObserver?.isDisposed == true &&
+                              url?.host == _homeUri.host &&
+                              _failedNavigation == null &&
                               !_serverConfirmedWebSession) {
                             if (mounted) {
                               setState(
@@ -835,89 +1005,69 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
                           } else {
                             unawaited(_sessionObserver?.sample());
                           }
-                        }
-                      },
-                      onUpdateVisitedHistory: (controller, url, isReload) {
-                        if (!_ownsController(controller)) return;
-                        if (_handlePossibleOAuthCallback(controller, url)) {
-                          return;
-                        }
-                        _reportSeq++;
-                        _sessionObserver?.navigationStarted();
-                        if (_sessionObserver?.isDisposed == true &&
-                            url?.host == _homeUri.host &&
-                            _failedNavigation == null &&
-                            !_serverConfirmedWebSession) {
-                          if (mounted) {
-                            setState(
-                              () => _webVerificationDeadlineExceeded = false,
-                            );
-                          }
-                          _sessionObserver?.restart();
-                        } else {
-                          unawaited(_sessionObserver?.sample());
-                        }
-                      },
-                      onPageCommitVisible: (controller, url) {
-                        if (!_ownsController(controller)) return;
-                        AppLogger.instance.info(
-                          'webview',
-                          'commit visible seq=$_navSeq ${_diagnosticLocation(url)}',
-                        );
-                      },
-                      onReceivedError: (controller, request, error) {
-                        final chromium = RegExp(r'\bnet::ERR_[A-Z0-9_]+\b')
-                            .firstMatch(error.description)
-                            ?.group(0);
-                        _recordLoadFailure(
-                          controller,
-                          request,
-                          'type=${error.type} chromium=${chromium ?? '<none>'}',
-                        );
-                      },
-                      onReceivedHttpError: (controller, request, response) {
-                        final status = response.statusCode;
-                        _recordLoadFailure(
-                          controller,
-                          request,
-                          'http=$status',
-                          canRetry:
-                              status != 403 && status != 429 && status != 503,
-                        );
-                      },
-                      onRenderProcessGone: (controller, detail) {
-                        if (!_ownsController(controller)) return;
-                        AppLogger.instance.warning(
-                          'webview',
-                          'renderer gone generation=$_webViewGeneration crashed=${detail.didCrash}',
-                        );
-                        _controller = null;
-                        _reportSeq++;
-                        _navigationOperation++;
-                        _sessionObserver?.dispose();
-                        setState(() {
-                          _webViewGeneration++;
-                          _rendererGone = true;
-                          _failedNavigation = null;
-                          _closeAfterReport = false;
-                          _loading = false;
-                        });
-                      },
-                      onProgressChanged: (controller, progress) {
-                        // Only rebuild while the loading bar is visible, and only on a
-                        // meaningful change, so progress ticks don't churn the tree while
-                        // the soft keyboard is animating.
-                        if (!_ownsController(controller) || !_loading) return;
-                        final next = (progress / 100)
-                            .clamp(0.0, 1.0)
-                            .toDouble();
-                        if ((next - _progress).abs() < 0.02) return;
-                        setState(() => _progress = next);
-                      },
-                    ),
+                        },
+                        onPageCommitVisible: (controller, url) {
+                          if (!_ownsController(controller)) return;
+                          AppLogger.instance.info(
+                            'webview',
+                            'commit visible seq=$_navSeq ${_diagnosticLocation(url)}',
+                          );
+                        },
+                        onReceivedError: (controller, request, error) {
+                          final chromium = RegExp(r'\bnet::ERR_[A-Z0-9_]+\b')
+                              .firstMatch(error.description)
+                              ?.group(0);
+                          _recordLoadFailure(
+                            controller,
+                            request,
+                            'type=${error.type} chromium=${chromium ?? '<none>'}',
+                          );
+                        },
+                        onReceivedHttpError: (controller, request, response) {
+                          final status = response.statusCode;
+                          _recordLoadFailure(
+                            controller,
+                            request,
+                            'http=$status',
+                            canRetry:
+                                status != 403 && status != 429 && status != 503,
+                          );
+                        },
+                        onRenderProcessGone: (controller, detail) {
+                          if (!_ownsController(controller)) return;
+                          _closeAuthorizationPopup();
+                          AppLogger.instance.warning(
+                            'webview',
+                            'renderer gone generation=$_webViewGeneration crashed=${detail.didCrash}',
+                          );
+                          _controller = null;
+                          _reportSeq++;
+                          _navigationOperation++;
+                          _sessionObserver?.dispose();
+                          setState(() {
+                            _webViewGeneration++;
+                            _rendererGone = true;
+                            _failedNavigation = null;
+                            _closeAfterReport = false;
+                            _loading = false;
+                          });
+                        },
+                        onProgressChanged: (controller, progress) {
+                          // Only rebuild while the loading bar is visible, and only on a
+                          // meaningful change, so progress ticks don't churn the tree while
+                          // the soft keyboard is animating.
+                          if (!_ownsController(controller) || !_loading) return;
+                          final next = (progress / 100)
+                              .clamp(0.0, 1.0)
+                              .toDouble();
+                          if ((next - _progress).abs() < 0.02) return;
+                          setState(() => _progress = next);
+                        },
+                      ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

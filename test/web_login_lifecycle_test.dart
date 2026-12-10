@@ -34,6 +34,8 @@ final class _LifecyclePlatform extends InAppWebViewPlatform {
   int reloadCalls = 0;
   InAppWebViewController? controller;
   PlatformInAppWebViewWidgetCreationParams? params;
+  InAppWebViewController? popupController;
+  PlatformInAppWebViewWidgetCreationParams? popupParams;
   final Set<String> _activatedKeys = <String>{};
   bool challenge = true;
   String? username;
@@ -216,8 +218,16 @@ final class _LifecycleWidget extends PlatformInAppWebViewWidget {
       );
       // Android constructs one wrapper for onWebViewCreated and caches a
       // second wrapper around the same platform controller for later events.
-      platform.controller = params.controllerFromPlatform!(controller.platform);
-      platform.params = params;
+      final eventController = params.controllerFromPlatform!(
+        controller.platform,
+      );
+      if (params.windowId == null) {
+        platform.controller = eventController;
+        platform.params = params;
+      } else {
+        platform.popupController = eventController;
+        platform.popupParams = params;
+      }
       params.onWebViewCreated?.call(controller);
     }
     return const SizedBox.expand();
@@ -480,6 +490,24 @@ void registerLogoutLoginTest(String failure) {
           'code': 'synthetic-code',
         },
       );
+      if (failure == 'popup') {
+        final opener = platform.controller!;
+        final params = platform.params!;
+        final createWindow = params.onCreateWindow;
+        expect(createWindow, isNotNull);
+        final popup = CreateWindowAction(
+          request: URLRequest(url: WebUri('about:blank')),
+          isForMainFrame: true,
+          hasGesture: true,
+          windowId: 73,
+        );
+        expect(await createWindow!(opener, popup), isTrue);
+        await tester.pump();
+        expect(platform.popupParams?.windowId, 73);
+        expect(platform.popupParams?.initialUrlRequest, isNull);
+        expect(platform.controller, same(opener));
+        expect(await createWindow(opener, popup), isFalse);
+      }
       if (failure == 'web_unconfirmed') {
         for (final url in [
           WebUri('https://accounts.google.com/v3/signin/accountchooser'),
@@ -524,8 +552,12 @@ void registerLogoutLoginTest(String failure) {
         );
       }
       await tester.runAsync(() async {
-        final controller = platform.controller!;
-        final params = platform.params!;
+        final controller = failure == 'popup'
+            ? platform.popupController!
+            : platform.controller!;
+        final params = failure == 'popup'
+            ? platform.popupParams!
+            : platform.params!;
         final stale = callback.replace(
           queryParameters: {
             ...callback.queryParameters,
@@ -578,6 +610,9 @@ void registerLogoutLoginTest(String failure) {
       expect(auth.state.oauthSignedIn, isTrue);
       native.events.add(callback);
       await tester.pump();
+      if (failure == 'popup') {
+        expect(find.byKey(const ValueKey('web-login-popup-73')), findsNothing);
+      }
       expect(
         platform.launches.where((uri) => uri.path == '/'),
         hasLength(failure == 'home' ? 0 : 1),
