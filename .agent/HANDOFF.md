@@ -2,6 +2,11 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-10 DAViewer 0.7.3 发布
+
+- 发布说明 PR #159 先合并，版本 PR #158 同步到最新 main 后三平台检查通过并合并。正式发布、校验和与线上下载页证据见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md#073-release-verification)。
+- 发布说明披露 Google 验证后可能遇到 HTTP 403，Issue #156 保持开放。本次发布未执行正式包真机登录、Cookie 持久化、个性化 Feed、强制停止后的会话恢复或同机 Chrome 对照。后续实机入口见 [T-016](TASKS.md)。
+
 ### 2026-12-10 Android Google 弹窗交接与版本回溯
 
 - `codex/android-google-login-handoff` 的 `8a5133e` 为已安装的独立候选源码。格式、analyze、232 项定向测试和 665 项全量测试通过。APK 元数据、控制器与弹窗回归、真机路径及版本考证见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md#native-popup-candidate-and-deviantart-social-sign-in-rejection)。
