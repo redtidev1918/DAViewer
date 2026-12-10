@@ -9,7 +9,7 @@
 
 ## 开放事项
 
-- **T-016 / REG-030：Android 第三方登录白屏与 OAuth/Web Session 衔接。** 独立 ARM64 Debug 候选已验证控制器包装对象修复恢复 Android 导航事件。最新回传白屏停在 Google `/gsi/transform`，尚未到达 DAViewer 回调。修复进展和证据边界见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
+- **T-016 / REG-030：Android 第三方登录白屏与 OAuth/Web Session 衔接。** 独立候选恢复了 Android 导航事件及 Google 弹窗交接。最新真机尝试在 DeviantArt `signin_social` 接口收到 HTTP 403，尚未到达 DAViewer OAuth 回调。候选的首次登录验收未通过，[发布门禁](../docs/release-gate.md)仍未满足。版本历史与验收记录见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
 - `Android Verified`（v0.5.22+ 实机回归）与 `Original Incident Verified` 仍为 PENDING：缺少对应原始保留账号设备证据，见 `docs/agent-tasks/session-recovery/STATUS.md`。
 - 回归目录中 `Partial` 条目与其他「Evidence still required」项目待补证据（`docs/regressions/README.md`）。
 

@@ -2,6 +2,12 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-10 Android Google 弹窗交接与版本回溯
+
+- `codex/android-google-login-handoff` 的 `8a5133e` 为已安装的独立候选源码。格式、analyze、232 项定向测试和 665 项全量测试通过。APK 元数据、控制器与弹窗回归、真机路径及版本考证见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md#native-popup-candidate-and-deviantart-social-sign-in-rejection)。
+- 真机上 Google 弹窗回传后关闭，DeviantArt 的 `signin_social` XHR 返回 HTTP 403。下一步入口是同一手机及网络上的 Chrome 对照，确认范围后再完成 OAuth、Web Session、Cookie、个性化 Feed 和强制停止后会话恢复验收。Chrome 对照、完整真机验收、CI 和正式发布验收均未执行。Issue #156 保持 Open。
+- REG-030、TASKS、STATUS 和 HANDOFF 的变更仅补充证据。候选行为使用 `8a5133e`。当前登录真机路径未通过 [发布门禁](../docs/release-gate.md)，可推送分支供复核，正式发布仍阻塞。
+
 ### 2026-12-10 Android 登录回调所有权与 Web Session 交接修复
 
 - 分支 `codex/android-google-login-handoff`，以远端 `main` 的 `46938a1` 为基线。分支变更与基线失败证据见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
