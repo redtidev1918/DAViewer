@@ -188,3 +188,7 @@ The owner reached Google two-step verification and reported a white screen on re
 
 - The `v0.2.137` tag contains Android native popup creation and attachment. Commit `b9785d3` on 2026-08-25 removed those handlers and enabled settings as part of the browser sign-in change. `v0.2.138` is the earliest tag containing that commit and lacks the handlers. The corresponding change in the first-parent history of `v0.7.2` is `2b02cce`. This identifies when the popup capability was removed. There is no device evidence establishing a last-known-good Google login or the first version to receive the current 403.
 - The login screen, app OAuth code and runtime entry points are unchanged between `v0.7.0` and `v0.7.2`. Both tags pin `flutter_inappwebview` 6.1.5 and `flutter_inappwebview_android` 1.1.3. Those facts do not establish which release first exposed the incident or whether Android System WebView or DeviantArt behavior changed independently.
+
+### 0.7.3 release decision
+
+- The owner authorized proceeding with 0.7.3 after the merge of PR #157 (`399de20`), with the known Google sign-in HTTP 403 disclosed in `.github/release-notes/0.7.3.md`. Android Verified and Original Incident Verified remain pending, and Issue #156 stays open.
