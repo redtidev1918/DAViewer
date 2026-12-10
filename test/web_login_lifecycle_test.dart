@@ -34,6 +34,8 @@ final class _LifecyclePlatform extends InAppWebViewPlatform {
   int reloadCalls = 0;
   InAppWebViewController? controller;
   PlatformInAppWebViewWidgetCreationParams? params;
+  InAppWebViewController? popupController;
+  PlatformInAppWebViewWidgetCreationParams? popupParams;
   final Set<String> _activatedKeys = <String>{};
   bool challenge = true;
   String? username;
@@ -125,6 +127,16 @@ final class _LoginEndpoint implements OAuthEndpoint {
   }
 }
 
+final class _LoginNativeCallbacks implements InitialCallbackUriSource {
+  final events = StreamController<Uri>.broadcast(sync: true);
+
+  @override
+  Future<Uri?> initialUri() async => null;
+
+  @override
+  Stream<Uri> get uris => events.stream;
+}
+
 final class _LoginCookies extends Fake implements CookieManager {
   final values = <String, String>{
     'userinfo': '{"username":"artist"}',
@@ -195,7 +207,7 @@ final class _LifecycleWidget extends PlatformInAppWebViewWidget {
   final _LifecyclePlatform platform;
   @override
   Widget build(BuildContext context) {
-    if (platform.activateOnce(params.key)) {
+    if (platform.activateOnce(context.widget.key)) {
       final controller = params.controllerFromPlatform!(
         platform.createPlatformInAppWebViewController(
           PlatformInAppWebViewControllerCreationParams(
@@ -204,8 +216,18 @@ final class _LifecycleWidget extends PlatformInAppWebViewWidget {
           ),
         ),
       );
-      platform.controller = controller;
-      platform.params = params;
+      // Android constructs one wrapper for onWebViewCreated and caches a
+      // second wrapper around the same platform controller for later events.
+      final eventController = params.controllerFromPlatform!(
+        controller.platform,
+      );
+      if (params.windowId == null) {
+        platform.controller = eventController;
+        platform.params = params;
+      } else {
+        platform.popupController = eventController;
+        platform.popupParams = params;
+      }
       params.onWebViewCreated?.call(controller);
     }
     return const SizedBox.expand();
@@ -308,6 +330,8 @@ void registerLogoutLoginTest(String failure) {
         () => AppLogger.initialize(fileName: 'login.log'),
       ))!;
       final bridge = WebViewOAuthBridge();
+      final native = _LoginNativeCallbacks();
+      final pendingStore = _LoginPending();
       final tokens = _LoginTokens();
       final endpoint = _LoginEndpoint();
       final oauth = DAKitOAuthClient(
@@ -316,9 +340,12 @@ void registerLogoutLoginTest(String failure) {
           redirectUri: Uri.parse('dakit://oauth/callback'),
         ),
         tokenStore: tokens,
-        pendingStore: _LoginPending(),
+        pendingStore: pendingStore,
         launcher: bridge,
-        callbacks: bridge.callbacks,
+        callbacks: bridge.callbacksWithNative(
+          native: native,
+          pendingStore: pendingStore,
+        ),
         endpoint: endpoint,
         diagnostics: logger,
       );
@@ -367,12 +394,15 @@ void registerLogoutLoginTest(String failure) {
         container.dispose();
         // Drain the history write queue before removing its directory: a
         // still-open history file makes the recursive delete fail on Windows.
-        // This awaits inside the widget zone, where the queue's continuations
-        // are scheduled; runAsync would leave them undrained.
-        await history.flush();
+        // Continue pumping the widget zone while native and file operations
+        // complete so both queues can finish during parallel suite runs.
+        await _runWithWidgetMicrotasks(tester, history.flush);
+        await _runWithWidgetMicrotasks(tester, bridge.dispose);
+        await _runWithWidgetMicrotasks(tester, () async {
+          await native.events.close();
+        });
+        await _runWithWidgetMicrotasks(tester, logger.dispose);
         await tester.runAsync(() async {
-          await bridge.dispose();
-          await logger.dispose();
           messenger.setMockMethodCallHandler(paths, null);
           messenger.setMockMethodCallHandler(secure, null);
           await directory.delete(recursive: true);
@@ -460,7 +490,38 @@ void registerLogoutLoginTest(String failure) {
           'code': 'synthetic-code',
         },
       );
+      if (failure == 'popup') {
+        final opener = platform.controller!;
+        final params = platform.params!;
+        final createWindow = params.onCreateWindow;
+        expect(createWindow, isNotNull);
+        final popup = CreateWindowAction(
+          request: URLRequest(url: WebUri('about:blank')),
+          isForMainFrame: true,
+          hasGesture: true,
+          windowId: 73,
+        );
+        expect(await createWindow!(opener, popup), isTrue);
+        await tester.pump();
+        expect(platform.popupParams?.windowId, 73);
+        expect(platform.popupParams?.initialUrlRequest, isNull);
+        expect(platform.controller, same(opener));
+        expect(await createWindow(opener, popup), isFalse);
+      }
       if (failure == 'web_unconfirmed') {
+        for (final url in [
+          WebUri('https://accounts.google.com/v3/signin/accountchooser'),
+          WebUri('https://accounts.google.com/signin/oauth/v3/consent'),
+        ]) {
+          platform.url = url;
+          platform.params!.onLoadStart!(platform.controller!, url);
+          platform.params!.onUpdateVisitedHistory!(
+            platform.controller!,
+            url,
+            false,
+          );
+          platform.params!.onLoadStop!(platform.controller!, url);
+        }
         // The browser observation budget may expire while the user is still
         // entering credentials. That is not failed post-OAuth verification.
         await tester.pump(const Duration(seconds: 21));
@@ -491,6 +552,35 @@ void registerLogoutLoginTest(String failure) {
         );
       }
       await tester.runAsync(() async {
+        final controller = failure == 'popup'
+            ? platform.popupController!
+            : platform.controller!;
+        final params = failure == 'popup'
+            ? platform.popupParams!
+            : platform.params!;
+        final stale = callback.replace(
+          queryParameters: {
+            ...callback.queryParameters,
+            'state': 'synthetic-old-transaction',
+          },
+        );
+        params.onUpdateVisitedHistory!(
+          controller,
+          WebUri(stale.toString()),
+          false,
+        );
+        native.events.add(stale);
+        expect(platform.launches.map((uri) => uri.path), ['/oauth2/authorize']);
+        final subframePolicy = await params.shouldOverrideUrlLoading!(
+          controller,
+          NavigationAction(
+            request: URLRequest(url: WebUri(callback.toString())),
+            isForMainFrame: false,
+          ),
+        );
+        expect(subframePolicy, NavigationActionPolicy.CANCEL);
+        expect(platform.launches.map((uri) => uri.path), ['/oauth2/authorize']);
+        if (failure == 'native_callback') native.events.add(callback);
         final policy = await platform.params!.shouldOverrideUrlLoading!(
           platform.controller!,
           NavigationAction(
@@ -499,6 +589,12 @@ void registerLogoutLoginTest(String failure) {
           ),
         );
         expect(policy, NavigationActionPolicy.CANCEL);
+        final url = WebUri(callback.toString());
+        params.onLoadStart!(controller, url);
+        params.onUpdateVisitedHistory!(controller, url, false);
+        if (failure == 'web_first') {
+          params.onLoadStop!(controller, platform.url);
+        }
         for (var i = 0; i < 100 && auth.state.account == null; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 5));
         }
@@ -512,12 +608,69 @@ void registerLogoutLoginTest(String failure) {
       expect(endpoint.exchanges, 1);
       expect(auth.state.account?.username, 'artist');
       expect(auth.state.oauthSignedIn, isTrue);
+      native.events.add(callback);
       await tester.pump();
+      if (failure == 'popup') {
+        expect(find.byKey(const ValueKey('web-login-popup-73')), findsNothing);
+      }
+      expect(
+        platform.launches.where((uri) => uri.path == '/'),
+        hasLength(failure == 'home' ? 0 : 1),
+      );
+      if (failure == 'home_transport' || failure == 'renderer') {
+        final previousController = platform.controller!;
+        final params = platform.params!;
+        final refresh = find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byIcon(Icons.refresh),
+        );
+        final s = strings(container.read(appLanguageProvider));
+        if (failure == 'home_transport') {
+          final error = WebResourceError(
+            type: WebResourceErrorType.CANNOT_CONNECT_TO_HOST,
+            description: 'net::ERR_CONNECTION_CLOSED synthetic-private-error',
+          );
+          final request = WebResourceRequest(
+            url: platform.url,
+            isForMainFrame: false,
+          );
+          params.onReceivedError!(previousController, request, error);
+          await tester.pump();
+          expect(find.text(s.loginBrowserOpenFailed), findsNothing);
+          request.isForMainFrame = true;
+          params.onReceivedError!(previousController, request, error);
+        } else {
+          params.onRenderProcessGone!(
+            previousController,
+            RenderProcessGoneDetail(didCrash: true),
+          );
+        }
+        await tester.pump(const Duration(milliseconds: 450));
+        expect(find.text(s.loginBrowserOpenFailed), findsOneWidget);
+        await tester.tap(refresh);
+        await tester.pump();
+        expect(platform.launches.map((url) => url.path), [
+          '/oauth2/authorize',
+          '/',
+          '/',
+        ]);
+        if (failure == 'renderer') {
+          expect(platform.controller, isNot(same(previousController)));
+          params.onUpdateVisitedHistory!(
+            previousController,
+            WebUri(callback.toString()),
+            false,
+          );
+          expect(platform.launches, hasLength(3));
+        }
+        expect(endpoint.exchanges, 1);
+      }
       if (failure == 'web_unconfirmed') {
         final s = strings(container.read(appLanguageProvider));
         expect(find.text(s.syncingAfterLogin), findsOneWidget);
         final pendingEvidence = Completer<void>();
         platform.evidenceGate = pendingEvidence;
+        platform.params!.onLoadStop!(platform.controller!, platform.url);
         await tester.pump(const Duration(milliseconds: 500));
         await tester.pump();
         expect(platform.evidenceReadStarted, isTrue);
@@ -584,13 +737,25 @@ void registerLogoutLoginTest(String failure) {
           find.byType(WebLoginScreen),
           findsOneWidget,
         ); // OAuth alone cannot close
+        if (failure == 'none') {
+          platform.username = 'artist';
+          platform.params!.onLoadStop!(platform.controller!, platform.url);
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(find.byType(WebLoginScreen), findsOneWidget);
+          expect(container.read(webSessionStatusProvider).isHealthy, isFalse);
+        }
         cookies.values.addAll({
           'userinfo': '{"username":"artist"}',
           'auth': 'synthetic-cookie',
         });
         platform.username = 'artist';
         platform.url = WebUri('https://www.deviantart.com/');
-        platform.params!.onLoadStop!(platform.controller!, platform.url);
+        if (failure == 'none') {
+          // The live cookie store can catch up without another page event.
+          await tester.pump(const Duration(milliseconds: 500));
+        } else {
+          platform.params!.onLoadStop!(platform.controller!, platform.url);
+        }
       }
       await tester.runAsync(() async {
         for (
@@ -650,6 +815,14 @@ void registerLogoutLoginTest(String failure) {
         contains('authorize dispatched target=embedded listener=true'),
       );
       expect(log, contains('callback received path=/callback'));
+      expect('callback received path=/callback'.allMatches(log!).length, 1);
+      final callbackChannel = failure == 'native_callback'
+          ? 'native'
+          : 'embedded';
+      expect(
+        log,
+        contains('callback received path=/callback channel=$callbackChannel'),
+      );
       expect(log, contains('oauth.callback.validated'));
       expect(log, contains('oauth.session.saved'));
       expect(log, contains('reason=login_completed'));
@@ -657,6 +830,12 @@ void registerLogoutLoginTest(String failure) {
       if (failure == 'authorize' || failure == 'home') {
         expect(log, contains('navigation failed source=oauth_'));
         expect(log, isNot(contains('synthetic-private-query')));
+      }
+      if (failure == 'home_transport') {
+        expect(log, contains('load error mainFrame=false'));
+        expect(log, contains('load error mainFrame=true'));
+        expect(log, contains('chromium=net::ERR_CONNECTION_CLOSED'));
+        expect(log, isNot(contains('synthetic-private-error')));
       }
       await tester.pumpWidget(const SizedBox.shrink());
     },

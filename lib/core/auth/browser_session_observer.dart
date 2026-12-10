@@ -178,6 +178,7 @@ final class BrowserSessionObserver {
   bool _disposed = false;
   bool _reading = false;
   bool _loading = false;
+  int _window = 0;
   int _navigation = 0;
   int _committedDocument = 0;
   String? _lastEvidence;
@@ -216,9 +217,14 @@ final class BrowserSessionObserver {
     _lastEvidence = null;
   }
 
+  /// The page evidence can stay identical while the native cookie store or
+  /// secure storage becomes ready. Retry it on the next observation tick.
+  void retryEvidence() => _lastEvidence = null;
+
   Future<void> sample() async {
     if (_disposed || _reading || _loading) return;
     _reading = true;
+    final window = _window;
     final epoch = BrowserSampleEpoch(
       invalidation: _navigation,
       committedDocument: _committedDocument,
@@ -238,12 +244,14 @@ final class BrowserSessionObserver {
       _lastEvidence = key;
       onEvidence(evidence, epoch);
     } finally {
-      _reading = false;
+      if (window == _window) _reading = false;
     }
   }
 
   void dispose() {
     _disposed = true;
+    _window++;
+    _reading = false;
     _navigation++;
     _deadline?.cancel();
     _sampleTimer?.cancel();

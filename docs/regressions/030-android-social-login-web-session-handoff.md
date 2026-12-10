@@ -2,7 +2,9 @@
 
 **Date:** 2026-12-10  
 **Platform:** Android  
-**Status:** Observed on device; root cause not yet isolated; no code fix verified.  
+
+**Evidence:** Partial. Callback and session handoff defects reproduced by host tests. Android return-page rendering and Issue #156 remain unverified on the candidate.
+
 **Related report:** [Issue #156](https://github.com/redtidev1918/DAViewer/issues/156)
 
 ## Summary
@@ -98,7 +100,7 @@ This demonstrates recovery after reopening the WebView, but it is not evidence t
 
 3. **OAuth callback and return-page navigation**
    - Trace the callback URI through `shouldOverrideUrlLoading`, `onLoadStart`, and `onUpdateVisitedHistory`; confirm a single callback delivery and a single return-to-home navigation.
-   - The current `_handlePossibleOAuthCallback` is called from multiple navigation hooks and invokes both `bridge.addCallback(uri)` and `loadUrl('/')` whenever it sees the callback. Audit this for duplicate delivery: `WebViewOAuthBridge.addCallback` currently forwards each accepted URI and does not itself deduplicate it, despite the caller comment describing the operation as idempotent.
+   - Baseline `_handlePossibleOAuthCallback` dispatched the same callback and loaded `/` from each matching navigation hook. See the host reproduction below.
    - Capture whether the final `/` document actually renders, not just whether `onLoadStop` fires; inspect main-frame errors, HTTP errors, page title/DOM readiness, and a redacted screenshot at the white-screen point.
    - Trace observer start/deadline/dispose/restart around provider redirects and OAuth callback completion.
    - Ensure OAuth completion triggers a bounded resample of the final DeviantArt page after account identity is available, including when the previous observer deadline fired during provider navigation.
@@ -125,6 +127,64 @@ This demonstrates recovery after reopening the WebView, but it is not evidence t
 - Tests cover observer deadline during provider navigation, OAuth callback after observer timeout, account-load completion resampling, WebView recreation, retry/cancel, and cookie persistence.
 - Android real-device acceptance records device model, Android version, Android System WebView version, app build revision, provider, network/proxy conditions, and exported redacted logs.
 
+## Host reproduction and repair
+
+- Baseline `46938a1707760a93380d95f7ccac2c3b3a74282d` loaded `/` when the regression injected a previous authorization state through the visited-history hook. DAKit rejected that URI with `oauth.callback.state_mismatch` before the legitimate callback could be delivered. A separate baseline replay of the same valid callback through the three hooks produced three home loads.
+- DAKit API 1.2.0 `OAuthAuthorizationCoordinator._nextCallback` selects the first URI matching the redirect. The subsequent PKCE validator checks transaction expiry, redirect, state, provider error and code. DAViewer now admits only the current launch state to either live callback channel and claims it once, before DAKit selects a URI. An initial native link is admitted only when it matches the persisted pending state. The SDK still validates and exchanges the admitted callback.
+- The embedded login receives one return-home event for the accepted callback, including when native delivery wins. Callbacks on an abandoned controller or route cannot navigate the current WebView. Renderer recreation restores the route's current phase. Explicit home retry does not replay the callback or exchange another token.
+- The callback opens a fresh observation window for the return document. Account load re-samples the document. A stalled read from an expired observation window cannot block the new window or publish into it. Login finishes after same-account page identity, CSRF and the secure Cookie snapshot are available. The synchronization indicator sits above the WebView, leaving the returned page visible.
+- The pinned Android plugin is `flutter_inappwebview_android` 1.1.3 via `flutter_inappwebview` 6.1.5. Its default settings enable third-party cookies and DOM storage. The Android navigation client sends main-frame policy decisions through the plugin channel and uses `regexToCancelSubFramesLoading` for native subframe cancellation. DAViewer now records main-frame versus subresource errors, HTTP status, renderer exits, visible commits and sanitized return-document readiness. Interactive 403, 429 and 503 responses remain displayable. No provider security settings were disabled.
+- RFY still requires a healthy session and applies the existing account, generation and credential ownership checks. An unverified cookie rotation can still legitimately return `credentials_changed`. The original discard cannot be classified further without a trace of the credential verification and rotation on the affected device.
+
+## Local verification
+
+- Flutter 3.47.1 / Dart 3.13.1. Format passed for 245 files, analyze reported no issues, 231 focused tests passed and all 664 tests passed with `DAVIEWER_VERSION=0.7.2`.
+- Focused coverage includes native and embedded callback ordering with the real DAKit PKCE coordinator, abandonment, cold-start state ownership, synthetic provider redirects outliving the original observer, stale asynchronous reads, account-ready re-sampling, missing Cookie recovery, a native main-frame error versus a subresource error, retry, renderer recreation, and one accepted initial RFY. Existing store and request ownership tests cover retained snapshots, identity mismatch and credential turnover.
+- Windows plugin registration requires Developer Mode for symlinks. Dependency resolution produced the locked package configuration, and the analyzer and tests ran against it with `--no-pub`.
+
 ## Current disposition
 
-Keep [Issue #156](https://github.com/redtidev1918/DAViewer/issues/156) open. This record is an evidence and investigation baseline only. No implementation fix, regression test, release, or device acceptance is claimed by this document.
+Keep [Issue #156](https://github.com/redtidev1918/DAViewer/issues/156) open pending the original reporter's path. The host reproduction demonstrates callback misrouting and redundant navigation. Device evidence is required to attribute the return-page white screen or `/oauth2/authorize` connection closure to either defect.
+
+## Android candidate and device evidence
+
+| Item | Observed value |
+| --- | --- |
+| Source commit | `af9e91ad4a3dcc012c1de2d828192c905d053c95` |
+| APK | `DAViewer-REG030-0.7.2-af9e91a-arm64-debug-r2.apk` |
+| Package | `app.daviewer.reg030`, `0.7.2` / version code `241`, `arm64-v8a`, debuggable |
+| APK SHA-256 | `1ea10cf9f26a68e52a3748a40292dd10315db886e0402bffc997b29d04ad5b90` |
+| Verified signing certificate SHA-256 | `77a889015d397b06521984211a476254f92d272c9e600ce891556db17be67222` (Android Debug) |
+| Connected physical device | `2604FRK1EC`, Android 17 / API 37, Android System WebView `158.0.8127.92`, Chrome `158.0.8127.107` |
+| Device network | Cellular transport. Android global HTTP proxy was unset before launch. During the Google attempt the phone showed VPN active and the app detected a proxy. Chrome comparison remains pending. |
+
+The isolated build used an app ID suffix, a distinct launcher label, and ARM64-only native packaging. Gradle downloads failed repeatedly on host TLS and read timeouts. The successful build used the source-locked dependencies, a loopback artifact relay, and locally staged engine/compiler artifacts checked against the upstream object hashes. The repo's Android build configuration and release signing setup were left intact.
+
+The first ADB install returned `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`. After the owner allowed USB installation, the candidate installed alongside the released app. The first APK (`bdf0a4e45c057cceba90953bda374881ed9d17763da1eeaf8ba0ed590cb43ee2`) exited before the login page with native `SIGSEGV` in `libdartjni.so`. The device logged `ClassNotFoundException` for `io.flutter.plugins.GeneratedPluginRegistrant` immediately before the JNI initialization failure. The Windows plugin-registration step had produced a Dart registrant and resolved dependencies, while the isolated Android build lacked the generated Java registrant. The isolated rebuild included that registrant for the same locked Android plugin set and verified its presence in the APK dex. The replacement installed over the candidate package and reached `/web-login` with `oauth=signedOut`, `restore skipped reason=no_persisted_cookies`, and the expected `buildRevision`. The production package remained installed.
+
+The owner reached Google two-step verification and reported a white screen on return with the r2 APK. DAViewer dispatched `/oauth2/authorize` to the embedded controller at 16:58:33, then logged the observer deadline. It recorded neither navigation-hook events nor an accepted callback during the return. Inspection of the locked `flutter_inappwebview_android` source showed that it creates one Dart wrapper for `onWebViewCreated` and a separate wrapper for navigation events around the same platform controller. This candidate compared the wrappers by identity and dropped events from the second wrapper. The synthetic WebView host was adjusted to use two wrappers as Android does. On the r2 source it lost embedded callback delivery and timed out waiting to close. Comparing the underlying platform controller preserves the rejection of events from a replaced WebView. The wrapper comparison was introduced in the candidate and the trace does not identify the original 0.7.2 white-screen mechanism.
+
+### Replacement with platform controller identity
+
+- Source `845b526b17a5e641ac4f01c07d7f9cabf6a3278c`, `DAViewer-REG030-0.7.2-845b526-arm64-debug.apk`, APK SHA-256 `d504a31f848428cbd0c92acbd517fe548ca57be18e0848701c4d87b116d4980f`. The package, version, ABI and debug certificate match the table above. DEX inspection again confirmed that the Java plugin registrant is present.
+- Format and analyze passed on the replacement source. All 231 focused tests and all 664 full-suite tests passed with `DAVIEWER_VERSION=0.7.2`. The two-wrapper fixture checks that the embedded callback reaches DAKit and that a replaced platform controller still loses ownership.
+- `adb install -r` succeeded for `app.daviewer.reg030`. The device still lists `app.daviewer`. The candidate logged the matching build revision, started signed out without persisted cookies, and then reported Android main-frame start, stop and visible-commit events during the initial DeviantArt navigation.
+
+### Google return in the replacement
+
+- The owner completed Google verification and reported another white content area at 17:25. The native toolbar and login hint remained visible in the owner’s screenshot. The device logged Google consent followed by `accounts.google.com/gsi/transform` at 17:25:20–22. The main-frame start, stop and commit-visible events reached DAViewer, confirming platform controller ownership on this run.
+- Before the screenshot, a `signaler-pa.googleapis.com` subresource reported `ERR_CONNECTION_CLOSED` and later `ERR_FAILED`. The trace records no main-frame DeviantArt return after `/gsi/transform`, accepted `dakit://oauth/callback`, token exchange/save, verified Web identity, Cookie snapshot or accepted RFY. The transport error is insufficient to attribute the blank page to the failed subresource. The attempt did not reach the DAViewer credential persistence stages.
+- A local DevTools inspection of the candidate's live DeviantArt `/join` document recorded Google's `/gsi/client` script and a Google iframe. The old Android settings left native multiple-window support off, so the browser had no separate WebView attached to the original opener. Google's integration documentation describes returning the identity response to the integrating website, and its setup documentation documents blank popups when inter-window communication fails. [Integration](https://developers.google.com/identity/gsi/web/guides/integrate) · [Setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
+
+### Native popup candidate and DeviantArt social sign-in rejection
+
+- Source `8a5133e9201b1de52c2605af94dcfa9723f4c6c4`, `DAViewer-REG030-0.7.2-8a5133e-arm64-debug.apk`, APK SHA-256 `2425138b49e75f2d27ff2ca2ab0a43565b0c8e27e08e117731f0d8d1b310705b`. The package, version, ABI and debug certificate match the table above. The DEX contains the Java plugin registrant. `adb install -r` succeeded for the candidate and the production package remained installed.
+- On Android, a user-initiated sign-in popup now uses the plugin's `windowId`, keeps the original DeviantArt view alive, and shares the existing PKCE callback claim. The popup regression failed on the previous source because the widget had no window-creation handler. On the new source, it checks that the opener stays mounted, the native child attaches to the correct window, and a valid callback from the child closes it and navigates home once. Format passed for 246 files, analyze found no issues, all 232 focused tests and all 665 full-suite tests passed with `DAVIEWER_VERSION=0.7.2`.
+- On 2026-12-10 at 17:50 and 17:51 local time, the owner completed Google verification. The candidate recorded `/gsi/transform` in a native child, the child closed, and a DeviantArt subresource returned HTTP 403 on each attempt. Same-origin Resource Timing in the retained DeviantArt opener reported an XMLHttpRequest to `www.deviantart.com/_puppy/dasignupsignin/signin_social` with status 403. The first attempt returned visible DeviantArt content that the observer classified as `explicit_anonymous`. This evidence records the request path, status and initiator only.
+- The owner subsequently confirmed that after Google verification, the DAViewer candidate displayed “Use your username and password to log in to this account.” This user-reported message shows that the DeviantArt page presented password login. It does not identify the server's reason for rejecting social sign-in.
+- The current device attempts stopped before any accepted DAViewer OAuth callback, verified Web Session, Cookie snapshot or accepted personalized feed. The reason for the 403 remains unknown. A same-device Chrome comparison, first successful sign-in, force-stop and retained-session restart, CI, and release verification were not run. Android Verified and Original Incident Verified remain pending.
+
+### Version history
+
+- The `v0.2.137` tag contains Android native popup creation and attachment. Commit `b9785d3` on 2026-08-25 removed those handlers and enabled settings as part of the browser sign-in change. `v0.2.138` is the earliest tag containing that commit and lacks the handlers. The corresponding change in the first-parent history of `v0.7.2` is `2b02cce`. This identifies when the popup capability was removed. There is no device evidence establishing a last-known-good Google login or the first version to receive the current 403.
+- The login screen, app OAuth code and runtime entry points are unchanged between `v0.7.0` and `v0.7.2`. Both tags pin `flutter_inappwebview` 6.1.5 and `flutter_inappwebview_android` 1.1.3. Those facts do not establish which release first exposed the incident or whether Android System WebView or DeviantArt behavior changed independently.

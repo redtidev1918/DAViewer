@@ -2,6 +2,18 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-10 Android Google 弹窗交接与版本回溯
+
+- `codex/android-google-login-handoff` 的 `8a5133e` 为已安装的独立候选源码。格式、analyze、232 项定向测试和 665 项全量测试通过。APK 元数据、控制器与弹窗回归、真机路径及版本考证见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md#native-popup-candidate-and-deviantart-social-sign-in-rejection)。
+- 真机上 Google 弹窗回传后关闭，DeviantArt 的 `signin_social` XHR 返回 HTTP 403。下一步入口是同一手机及网络上的 Chrome 对照，确认范围后再完成 OAuth、Web Session、Cookie、个性化 Feed 和强制停止后会话恢复验收。Chrome 对照、完整真机验收、CI 和正式发布验收均未执行。Issue #156 保持 Open。
+- REG-030、TASKS、STATUS 和 HANDOFF 的变更仅补充证据。候选行为使用 `8a5133e`。当前登录真机路径未通过 [发布门禁](../docs/release-gate.md)，可推送分支供复核，正式发布仍阻塞。
+
+### 2026-12-10 Android 登录回调所有权与 Web Session 交接修复
+
+- 分支 `codex/android-google-login-handoff`，以远端 `main` 的 `46938a1` 为基线。分支变更与基线失败证据见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
+- Flutter 格式门禁、analyze、231 项定向测试和 664 项全量测试通过。旧基线独立复现错误事务抢占和一次回调触发三次首页加载。
+- 独立 ARM64 Debug APK 已安装。补齐缺失的 Java 插件注册类后，r2 进入 Google 授权，但用户确认返回时白屏。Android 插件的创建事件和导航事件使用同一个原生控制器的不同 Dart 包装对象，r2 因比较外层对象而丢弃真实事件。基线复现、修复和候选元数据见 [REG-030 候选与设备记录](../docs/regressions/030-android-social-login-web-session-handoff.md#android-candidate-and-device-evidence)。Original Incident Verified、CI 和正式发布验收未执行。Issue #156 保持 Open。
+
 ### 2026-12-10 Android Google 登录白屏位置进一步确认
 
 - 用户明确白屏阶段：Google 账号选择与授权已经完成；返回 DeviantArt 页面时，Android WebView 显示白屏。不是 Google 账号选择器本身白屏。

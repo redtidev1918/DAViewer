@@ -482,7 +482,9 @@ final class WebSessionController extends StateNotifier<WebSessionState> {
     required String csrf,
     required String username,
     List<PersistedWebCookie>? capturedCookies,
+    bool Function()? isCurrent,
   }) async {
+    if (isCurrent?.call() == false) return;
     final loggedIn = username.isNotEmpty;
     // Tombstone: capture the logout revision so a report racing an explicit
     // logout can be dropped at the write-back branches below.
@@ -491,6 +493,8 @@ final class WebSessionController extends StateNotifier<WebSessionState> {
       _identityEpoch++;
     }
     final epoch = _identityEpoch;
+    bool ownsReport() =>
+        _isCurrentIdentity(epoch) && (isCurrent?.call() ?? true);
     final oauthUsername = _ref.read(authControllerProvider).account?.username;
     if (loggedIn &&
         oauthUsername != null &&
@@ -498,14 +502,14 @@ final class WebSessionController extends StateNotifier<WebSessionState> {
         username.toLowerCase() != oauthUsername.toLowerCase()) {
       try {
         await _withNativeCookies(() async {
-          if (_isCurrentIdentity(epoch)) {
+          if (ownsReport()) {
             await _nativeCookies?.deleteAllCookies();
           }
         });
       } on Object {
         // Best effort.
       }
-      if (!_isCurrentIdentity(epoch)) return;
+      if (!ownsReport()) return;
       state = const WebSessionState(isLoggedIn: false);
       await _store.clear(reason: 'identity_mismatch');
       return;
@@ -529,7 +533,7 @@ final class WebSessionController extends StateNotifier<WebSessionState> {
           csrf: csrf,
           isLoggedIn: true,
           username: state.username,
-          isCurrent: () => _isCurrentIdentity(epoch),
+          isCurrent: ownsReport,
         );
       }
       return;
@@ -591,7 +595,7 @@ final class WebSessionController extends StateNotifier<WebSessionState> {
       isLoggedIn: loggedIn,
       username: username,
       cookies: loggedIn ? capturedCookies : null,
-      isCurrent: () => _isCurrentIdentity(epoch),
+      isCurrent: ownsReport,
     );
   }
 

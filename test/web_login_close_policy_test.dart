@@ -3,45 +3,45 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('shouldCloseWebLoginAfterWebSession', () {
-    test('closes when a signed-in OAuth session owns the page', () {
+    test('accepts the same OAuth and persisted Web account', () {
       expect(
         shouldCloseWebLoginAfterWebSession(
-          serverConfirmedNavigation: true,
-          oauthSignedIn: true,
-          closeAfterOAuthReport: false,
+          oauthUsername: 'Artist',
+          pageUsername: 'artist',
+          reportedUsername: 'artist',
         ),
         isTrue,
       );
     });
 
-    test('closes when OAuth just finished during this page visit', () {
+    test('rejects a different OAuth account', () {
       expect(
         shouldCloseWebLoginAfterWebSession(
-          serverConfirmedNavigation: true,
-          oauthSignedIn: false,
-          closeAfterOAuthReport: true,
+          oauthUsername: 'different-artist',
+          pageUsername: 'artist',
+          reportedUsername: 'artist',
         ),
-        isTrue,
+        isFalse,
       );
     });
 
     test('waits for OAuth when only the web Cookie was confirmed', () {
       expect(
         shouldCloseWebLoginAfterWebSession(
-          serverConfirmedNavigation: true,
-          oauthSignedIn: false,
-          closeAfterOAuthReport: false,
+          oauthUsername: null,
+          pageUsername: 'artist',
+          reportedUsername: 'artist',
         ),
         isFalse,
       );
     });
 
-    test('never closes on a page that the server did not confirm as home', () {
+    test('rejects a page without a persisted identity', () {
       expect(
         shouldCloseWebLoginAfterWebSession(
-          serverConfirmedNavigation: false,
-          oauthSignedIn: true,
-          closeAfterOAuthReport: true,
+          oauthUsername: 'artist',
+          pageUsername: 'artist',
+          reportedUsername: '',
         ),
         isFalse,
       );

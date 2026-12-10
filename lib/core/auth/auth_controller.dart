@@ -350,7 +350,10 @@ final class AuthController extends StateNotifier<AuthState> {
       _log.error('auth', 'OAuth login failed (unexpected)', error, stack);
       state = AuthState(status: AuthStatus.signedOut, error: error);
     } finally {
-      if (_isCurrentEpoch(epoch)) _loggingIn = false;
+      if (_isCurrentEpoch(epoch)) {
+        runtime.webViewOAuthBridge?.invalidate();
+        _loggingIn = false;
+      }
     }
   }
 
@@ -358,7 +361,7 @@ final class AuthController extends StateNotifier<AuthState> {
   /// clear, so the next login creates a new authorize URL immediately.
   Future<void> cancelLogin() async {
     if (state.status == AuthStatus.signedIn) return;
-    _authEpoch += 1;
+    final epoch = ++_authEpoch;
     final runtime = _runtime;
     final active = _loginOperation;
     await _cancelPendingBestEffort(runtime, 'cancel_login');
@@ -370,6 +373,7 @@ final class AuthController extends StateNotifier<AuthState> {
         // merely because an old callback future is slow to unwind.
       }
     }
+    if (!_isCurrentEpoch(epoch)) return;
     _loggingIn = false;
     _loginOperation = null;
     if (state.status != AuthStatus.signedIn) {
@@ -384,6 +388,7 @@ final class AuthController extends StateNotifier<AuthState> {
     // network revocation or secure-storage cleanup. Neither failure may sign
     // the user back in on the next launch.
     _authEpoch += 1;
+    _runtime.webViewOAuthBridge?.invalidate();
     state = const AuthState(status: AuthStatus.signedOut);
     // Fence Web/RFY work immediately, before network revocation can stall.
     final webClear = _ref
@@ -421,6 +426,7 @@ final class AuthController extends StateNotifier<AuthState> {
     AppRuntime runtime,
     String reason,
   ) async {
+    runtime.webViewOAuthBridge?.invalidate();
     final oauth = runtime.oauth;
     if (oauth == null) return;
     try {
