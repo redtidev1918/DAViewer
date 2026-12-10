@@ -19,7 +19,7 @@ DAViewer 只有一个用户身份：官方 DeviantArt OAuth 会话。应用既�
 
 v0.5.13 的 Android 原始故障仍未通过实机验收：`rfy-4` 的实际废弃原因需要候选版日志验证，不能从现有日志确定。
 
-恢复由 `WebSessionStatusController` 单点协调：冷启动、响应信号、前台恢复与 Feed 刷新共享 single-flight，账号代际变化使旧结果失效；不以 Cookie、OAuth 或 CSRF 单独授予健康状态。WebView 会话观察遵循保守判证：只有页面明确 `anonymous` 才是登出证据，首个样本不定论，复核后仍为匿名才完成登出；`confirmed` 立即完成，真实登出不受延迟影响。推荐请求由 `ArtworkFeedController` 持有所有权，未经判决链确认的凭据轮换按 `credentials_changed` 保守废弃。完整的事务规则、观察器判证与守卫细节见 [REG-021](regressions/021-android-session-recovery.md) 与 `docs/agent-tasks/session-recovery/` 归档。
+恢复由 `WebSessionStatusController` 单点协调：冷启动、响应信号、前台恢复与 Feed 刷新共享 single-flight，账号代际变化使旧结果失效；不以 Cookie、OAuth 或 CSRF 单独授予健康状态。WebView 会话观察遵循保守判证：只有页面明确 `anonymous` 才是登出证据，首个样本不定论，复核后仍为匿名才完成登出；`confirmed` 立即完成，真实登出不受延迟影响。推荐请求由 `ArtworkFeedController` 持有所有权，未经判决链确认的凭据轮换按 `credentials_changed` 保守废弃。完整的事务规则、观察器判证与守卫细节见 [REG-021](regressions/021-android-session-recovery.md) 与 `docs/agent-tasks/session-recovery/` 归档。 新增的 Android 第三方登录白屏、OAuth/Web Session 衔接证据与验收门禁见 [REG-030](regressions/030-android-social-login-web-session-handoff.md)。
 
 诊断页的导出按钮合并最近 20 次启动日志，每次最多 512 KiB，标明截断并脱敏；界面上的最后 120 行仍只是一段预览。每次启动独立文件不覆盖旧日志。日志及时串行刷盘，但不能保证突然断电/强杀瞬间的最后一条写入。日志带 buildRevision；候选 APK 的签名和该 SHA 必须核验后才用于覆盖升级。
 
