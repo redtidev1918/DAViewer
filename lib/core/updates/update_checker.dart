@@ -139,25 +139,24 @@ String? extractReleaseNotesSection(String markdown, String version) {
   return section.isEmpty ? null : section;
 }
 
-/// Fetches the raw `RELEASE_NOTES.md` section for [version]. Used when the
-/// GitHub API is rate-limited: the app still reports the version found via the
-/// HTML redirect and fills in the user-facing notes from the repository file.
+/// Fetches repository notes for the published [version] when the API has no
+/// usable release body. Notes on main can include corrections made after release.
 Future<UpdateInfo> releaseInfoFromRawNotes({
   required Dio dio,
   required String version,
 }) async {
-  // The release workflow publishes this versioned file. The legacy aggregate
-  // is retained only for older releases that predate per-version notes.
-  try {
-    final response = await dio.get<String>(
-      'https://raw.githubusercontent.com/redtidev1918/DAViewer/'
-      'v$version/.github/release-notes/$version.md',
-      options: Options(responseType: ResponseType.plain),
-    );
-    final notes = extractUserReleaseNotes(response.data ?? '');
-    if (notes != null) return UpdateInfo(version: version, notes: notes);
-  } on Object {
-    // Older tags may not contain a versioned notes file.
+  for (final ref in ['main', 'v$version']) {
+    try {
+      final response = await dio.get<String>(
+        'https://raw.githubusercontent.com/redtidev1918/DAViewer/'
+        '$ref/.github/release-notes/$version.md',
+        options: Options(responseType: ResponseType.plain),
+      );
+      final notes = extractUserReleaseNotes(response.data ?? '');
+      if (notes != null) return UpdateInfo(version: version, notes: notes);
+    } on Object {
+      // Continue to the next source if the file is unavailable.
+    }
   }
   try {
     final response = await dio.get<String>(
@@ -171,12 +170,11 @@ Future<UpdateInfo> releaseInfoFromRawNotes({
   }
 }
 
-/// Reads the current latest release with two fallbacks:
+/// Reads the latest published release and its notes:
 ///
 /// 1. GitHub API JSON, which includes the rendered Release body.
-/// 2. The HTML `releases/latest` redirect for the version, then the raw
-///    `RELEASE_NOTES.md` for the user-facing section when the API is
-///    rate-limited. The raw file still gives full notes without an API call.
+/// 2. The HTML `releases/latest` redirect for the version if the API fails.
+/// 3. Repository notes for that version when the API has no usable body.
 Future<UpdateInfo?> fetchLatestReleaseInfo({required Dio dio}) async {
   UpdateInfo? apiInfo;
   try {

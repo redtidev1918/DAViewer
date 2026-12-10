@@ -2,6 +2,11 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-10 App 更新说明兜底优先读取 main
+
+- `codex/update-notes-main-fallback` 的未提交改动涉及更新检查源码、定向测试、TASKS 和本交接。GitHub API 无可用正文时，先读取 main 上与已发布版本匹配的文件，缺失时继续读取标签快照和历史汇总。线上样本确认 0.7.3 的 main 正文已更新，标签快照仍含旧文案。
+- 旧实现用线上样本复现读到旧文案。修复后格式、Flutter analyze、17 项定向测试及带 0.7.3 版本参数的 665 项全量测试通过。未执行 CI、安装或发布。后续从该工作分支进入。已核对 `v0.7.3` 标签对象及 Issue #156 开放状态。
+
 ### 2026-12-10 DAViewer 0.7.3 发布
 
 - 发布说明 PR #159 先合并，版本 PR #158 同步到最新 main 后三平台检查通过并合并。正式发布、校验和与线上下载页证据见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md#073-release-verification)。
