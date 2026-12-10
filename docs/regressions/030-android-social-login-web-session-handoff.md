@@ -2,7 +2,9 @@
 
 **Date:** 2026-12-10  
 **Platform:** Android  
-**Status:** Observed on device; root cause not yet isolated; no code fix verified.  
+
+**Evidence:** Partial. Callback and session handoff defects reproduced by host tests. Android return-page rendering and Issue #156 remain unverified on the candidate.
+
 **Related report:** [Issue #156](https://github.com/redtidev1918/DAViewer/issues/156)
 
 ## Summary
@@ -98,7 +100,7 @@ This demonstrates recovery after reopening the WebView, but it is not evidence t
 
 3. **OAuth callback and return-page navigation**
    - Trace the callback URI through `shouldOverrideUrlLoading`, `onLoadStart`, and `onUpdateVisitedHistory`; confirm a single callback delivery and a single return-to-home navigation.
-   - The current `_handlePossibleOAuthCallback` is called from multiple navigation hooks and invokes both `bridge.addCallback(uri)` and `loadUrl('/')` whenever it sees the callback. Audit this for duplicate delivery: `WebViewOAuthBridge.addCallback` currently forwards each accepted URI and does not itself deduplicate it, despite the caller comment describing the operation as idempotent.
+   - Baseline `_handlePossibleOAuthCallback` dispatched the same callback and loaded `/` from each matching navigation hook. See the host reproduction below.
    - Capture whether the final `/` document actually renders, not just whether `onLoadStop` fires; inspect main-frame errors, HTTP errors, page title/DOM readiness, and a redacted screenshot at the white-screen point.
    - Trace observer start/deadline/dispose/restart around provider redirects and OAuth callback completion.
    - Ensure OAuth completion triggers a bounded resample of the final DeviantArt page after account identity is available, including when the previous observer deadline fired during provider navigation.
@@ -125,6 +127,21 @@ This demonstrates recovery after reopening the WebView, but it is not evidence t
 - Tests cover observer deadline during provider navigation, OAuth callback after observer timeout, account-load completion resampling, WebView recreation, retry/cancel, and cookie persistence.
 - Android real-device acceptance records device model, Android version, Android System WebView version, app build revision, provider, network/proxy conditions, and exported redacted logs.
 
+## Host reproduction and repair
+
+- Baseline `46938a1707760a93380d95f7ccac2c3b3a74282d` loaded `/` when the regression injected a previous authorization state through the visited-history hook. DAKit rejected that URI with `oauth.callback.state_mismatch` before the legitimate callback could be delivered. A separate baseline replay of the same valid callback through the three hooks produced three home loads.
+- DAKit API 1.2.0 `OAuthAuthorizationCoordinator._nextCallback` selects the first URI matching the redirect. The subsequent PKCE validator checks transaction expiry, redirect, state, provider error and code. DAViewer now admits only the current launch state to either live callback channel and claims it once, before DAKit selects a URI. An initial native link is admitted only when it matches the persisted pending state. The SDK still validates and exchanges the admitted callback.
+- The embedded login receives one return-home event for the accepted callback, including when native delivery wins. Callbacks on an abandoned controller or route cannot navigate the current WebView. Renderer recreation restores the route's current phase. Explicit home retry does not replay the callback or exchange another token.
+- The callback opens a fresh observation window for the return document. Account load re-samples the document. A stalled read from an expired observation window cannot block the new window or publish into it. Login finishes after same-account page identity, CSRF and the secure Cookie snapshot are available. The synchronization indicator sits above the WebView, leaving the returned page visible.
+- The pinned Android plugin is `flutter_inappwebview_android` 1.1.3 via `flutter_inappwebview` 6.1.5. Its default settings enable third-party cookies and DOM storage. The Android navigation client sends main-frame policy decisions through the plugin channel and uses `regexToCancelSubFramesLoading` for native subframe cancellation. DAViewer now records main-frame versus subresource errors, HTTP status, renderer exits, visible commits and sanitized return-document readiness. Interactive 403, 429 and 503 responses remain displayable. No provider security settings were disabled.
+- RFY still requires a healthy session and applies the existing account, generation and credential ownership checks. An unverified cookie rotation can still legitimately return `credentials_changed`. The original discard cannot be classified further without a trace of the credential verification and rotation on the affected device.
+
+## Local verification
+
+- Flutter 3.47.1 / Dart 3.13.1. Format passed for 245 files, analyze reported no issues, 231 focused tests passed and all 664 tests passed with `DAVIEWER_VERSION=0.7.2`.
+- Focused coverage includes native and embedded callback ordering with the real DAKit PKCE coordinator, abandonment, cold-start state ownership, synthetic provider redirects outliving the original observer, stale asynchronous reads, account-ready re-sampling, missing Cookie recovery, a native main-frame error versus a subresource error, retry, renderer recreation, and one accepted initial RFY. Existing store and request ownership tests cover retained snapshots, identity mismatch and credential turnover.
+- Windows plugin registration requires Developer Mode for symlinks. Dependency resolution produced the locked package configuration, and the analyzer and tests ran against it with `--no-pub`.
+
 ## Current disposition
 
-Keep [Issue #156](https://github.com/redtidev1918/DAViewer/issues/156) open. This record is an evidence and investigation baseline only. No implementation fix, regression test, release, or device acceptance is claimed by this document.
+Keep [Issue #156](https://github.com/redtidev1918/DAViewer/issues/156) open pending the original reporter's path. The host reproduction demonstrates callback misrouting and redundant navigation. Device evidence is required to attribute the return-page white screen or `/oauth2/authorize` connection closure to either defect.

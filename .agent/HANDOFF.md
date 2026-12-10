@@ -2,6 +2,12 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-10 Android 登录回调所有权与 Web Session 交接修复
+
+- 分支 `codex/android-google-login-handoff`，以远端 `main` 的 `46938a1` 为基线。分支变更与基线失败证据见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
+- Flutter 格式门禁、analyze、231 项定向测试和 664 项全量测试通过。旧基线独立复现错误事务抢占和一次回调触发三次首页加载。
+- Android ARM64 Debug 独立候选构建与原设备验收进行中。Android Verified、Original Incident Verified、CI 和正式发布验收均未执行。Issue #156 保持 Open。
+
 ### 2026-12-10 Android Google 登录白屏位置进一步确认
 
 - 用户明确白屏阶段：Google 账号选择与授权已经完成；返回 DeviantArt 页面时，Android WebView 显示白屏。不是 Google 账号选择器本身白屏。

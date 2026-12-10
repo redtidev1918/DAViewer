@@ -30,9 +30,13 @@ v0.5.13 的 Android 原始故障仍未通过实机验收：`rfy-4` 的实际废�
 Android 使用 DAKit 的 `app_links` 回调源，Manifest 关闭
 `flutter_deeplinking_enabled`，避免同一回调进入 Flutter 路由并提前移除登录页。
 WebView 和原生回调交给同一个 PKCE 事务消费；网页显示首页本身不代表 OAuth 成功。
+原生与内嵌回调共用当前授权事务的 `state` 和一次消费权，内嵌回调还要求当前 WebView 所属页面。
+冷启动原生回调必须匹配安全存储中的待完成事务。当前内嵌授权收到成功回调后触发一次首页导航并
+重新开始有界观察；DAKit 负责最终 PKCE 校验和换取 token。
 
-OAuth 与账号加载成功后，如果 Web 身份观察到期，页面解除同步遮罩并显示
-推荐会话尚未确认。账号和 Cookie 保留；刷新可启动新的有界观察窗口。
+账号加载完成会重新读取当前文档。自动关闭登录页需要同账号的 Web 身份、CSRF 和
+已保存的 Cookie 快照。同步状态显示在 WebView 上方，观察到期后提示推荐会话尚未确认。
+账号和 Cookie 保留；刷新可启动新的有界观察窗口。
 旧窗口的迟到采样不能关闭页面或触发推荐请求。
 
 Token、PKCE 和网页协议解析由 DAKit 负责。TokenStore 写入、世代复核和过期清理

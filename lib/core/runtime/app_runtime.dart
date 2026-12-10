@@ -126,6 +126,9 @@ final class AppRuntime {
     }
 
     final webViewOAuthBridge = WebViewOAuthBridge();
+    final pendingStore = SecurePendingAuthorizationStore(
+      storage: clientSecureStorage(serviceName: 'DAViewer Account'),
+    );
     final webViewProxyManager = proxyController == null
         ? null
         : WebViewProxyManager(proxyController);
@@ -154,13 +157,11 @@ final class AppRuntime {
       tokenStore: SecureTokenStore(
         storage: clientSecureStorage(serviceName: 'DAViewer Account'),
       ),
-      pendingStore: SecurePendingAuthorizationStore(
-        storage: clientSecureStorage(serviceName: 'DAViewer Account'),
-      ),
+      pendingStore: pendingStore,
       launcher: webViewOAuthBridge,
-      callbacks: MergedCallbackUriSource(
-        initial: AppLinksCallbackUriSource(),
-        others: <CallbackUriSource>[webViewOAuthBridge.callbacks],
+      callbacks: webViewOAuthBridge.callbacksWithNative(
+        native: AppLinksCallbackUriSource(),
+        pendingStore: pendingStore,
       ),
       diagnostics: logger,
     );

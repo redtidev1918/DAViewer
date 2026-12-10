@@ -17,7 +17,7 @@
 | T-013 | 搜索修复 0.7.1 发布与核验 | DONE | PR #153 与正式发布运行成功；三平台资产、digest、元数据及中英文线上下载页已核验，见 [REG-028](../docs/regressions/028-global-user-lookup.md)。 |
 | T-014 | 搜索历史扩容与列表交互优化 | DONE | 本地 Code Verified；658 测试、旧代码 9 项失败与原生渲染证据见 [REG-029](../docs/regressions/029-search-history-list.md)。用户已恢复发布授权，交付跟进见 T-015。 |
 | T-015 | 搜索历史与标签记录 0.7.2 发布 | IN_PROGRESS | 用户已恢复发版部署授权；按 notes-first 跟进 PR、CI、正式资产与线上下载页。 |
-| T-016 | Android 第三方登录白屏与 OAuth/Web Session 衔接回归 | IN_PROGRESS | 用户已确认白屏发生在 Google 账号选择/授权完成、返回 DeviantArt 页面时；Issue #156 另报告 `/oauth2/authorize` 的 `ERR_CONNECTION_CLOSED`；2026-12-10 日志证明 OAuth 成功、回到 `/` 后未观察到 Web 身份/CSRF，重新进入 WebView 后才恢复。需审计多导航钩子重复处理 callback 与重复 `loadUrl('/')`。调查基线见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。根因、修复和设备验收均未完成。 |
+| T-016 | Android 第三方登录白屏与 OAuth/Web Session 衔接回归 | IN_PROGRESS | 旧回调抢占和首页重复导航已有自动化复现，修复和设备验收进展见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。Issue #156 保持 Open。 |
 
 ## 更新规则
 

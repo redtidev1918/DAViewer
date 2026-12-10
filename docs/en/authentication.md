@@ -34,11 +34,18 @@ Android disables `flutter_deeplinking_enabled` because DAKit's `app_links`
 source owns native OAuth callbacks. Duplicate Flutter routing can remove the
 login page early. Native and WebView callbacks feed the same PKCE transaction;
 a website home page alone is not OAuth success.
+The live native and embedded channels share a single callback claim for the
+active authorization state. Embedded delivery also requires the owning WebView.
+A native cold-start callback must match the persisted pending transaction. An
+accepted success for an embedded launch starts one return-home navigation and a
+fresh bounded window. DAKit validates PKCE and exchanges the code.
 
-If OAuth/account loading succeeds but Web identity observation expires, the sync
-overlay is released with an unverified-Web-session message. OAuth and cookies
-remain intact. Refresh starts another bounded window; late old-window evidence
-cannot close the page or request the feed.
+Account loading prompts a fresh sample of the current document. The login page
+closes automatically after a matching Web identity, CSRF and saved Cookie
+snapshot are available. Sync status appears above the WebView. If observation
+expires, the page shows an unverified-Web-session message and retains OAuth and
+cookies. Refresh starts another bounded window. A late sample from an expired
+window cannot close the page or trigger the feed.
 
 DAKit owns token/PKCE storage and protocol parsing. Token writes, generation checks
 and obsolete cleanup share one serialized transaction. Timeouts do not release

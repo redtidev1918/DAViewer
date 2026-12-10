@@ -317,6 +317,34 @@ void main() {
   );
 
   testWidgets(
+    'a stalled read cannot block or publish into the next observation window',
+    (tester) async {
+      final oldDocument = Completer<BrowserSessionEvidence>();
+      final observed = <String?>[];
+      var reads = 0;
+      final observer = BrowserSessionObserver(
+        budget: const Duration(seconds: 1),
+        read: () async => reads++ == 0
+            ? await oldDocument.future
+            : const BrowserSessionEvidence(username: 'new-document'),
+        onEvidence: (page, _) => observed.add(page.username),
+        onDeadline: () {},
+      )..start();
+      await tester.pump(const Duration(seconds: 1));
+      expect(observer.isDisposed, isTrue);
+      observer.restart();
+      await tester.pump();
+      expect(observed, ['new-document']);
+      oldDocument.complete(
+        const BrowserSessionEvidence(username: 'old-document'),
+      );
+      await tester.pump();
+      expect(observed, ['new-document']);
+      observer.dispose();
+    },
+  );
+
+  testWidgets(
     'evidence carries the navigation sequence it was read under (review 2026-10-14)',
     (tester) async {
       // Corroboration must bind to a NEW navigation, so the observer has to
