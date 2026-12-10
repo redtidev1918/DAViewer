@@ -59,7 +59,16 @@ void main() {
     }
   });
 
-  test('versioned notes remain available when the API is blocked', () async {
+  test('the API fallback prefers corrected notes on main to the tag', () async {
+    // The two lines were observed in the public GitHub raw files on
+    // 2026-12-10, on main and v0.7.3 respectively.
+    const correctedNotes =
+        '# DAViewer 0.7.3\n\n'
+        '- Android 上完成 Google 验证后，DeviantArt 仍可能返回 HTTP 403。';
+    const taggedNotes =
+        '# DAViewer 0.7.3\n\n'
+        '- 已知问题：Android 上的 Google 登录在完成验证后仍可能遇到 DeviantArt HTTP 403，并提示改用用户名和密码登录。'
+        '[Issue #156](https://github.com/redtidev1918/DAViewer/issues/156) 仍开放。';
     final dio = Dio()
       ..httpClientAdapter = _UpdateAdapter(<String, Map<String, Object?>>{
         'api.github.com/repos/redtidev1918/DAViewer/releases/latest': {
@@ -67,21 +76,19 @@ void main() {
         },
         'github.com/redtidev1918/DAViewer/releases/latest': {
           'contentType': 'application/json',
-          'body': jsonEncode({'tag_name': 'v0.5.9'}),
+          'body': jsonEncode({'tag_name': 'v0.7.3'}),
         },
-        'raw.githubusercontent.com/redtidev1918/DAViewer/v0.5.9/.github/release-notes/0.5.9.md':
-            {
-              'body': '# 0.5.9\n\n## 本次更新\n\n- 修复 Cookie 提醒。\n\n## 下载\n\n下载表',
-              'contentType': 'text/plain',
-            },
+        'raw.githubusercontent.com/redtidev1918/DAViewer/main/.github/release-notes/0.7.3.md':
+            {'body': correctedNotes, 'contentType': 'text/plain'},
+        'raw.githubusercontent.com/redtidev1918/DAViewer/v0.7.3/.github/release-notes/0.7.3.md':
+            {'body': taggedNotes, 'contentType': 'text/plain'},
       });
     final info = await fetchLatestReleaseInfo(dio: dio);
-    expect(info?.version, '0.5.9');
-    expect(info?.notes, contains('修复 Cookie 提醒'));
-    expect(info?.notes, isNot(contains('下载表')));
+    expect(info?.version, '0.7.3');
+    expect(info?.notes, correctedNotes);
   });
 
-  test('API version with no body can use notes even if HTML fails', () async {
+  test('tag notes remain available when HTML and main fail', () async {
     final dio = Dio()
       ..httpClientAdapter = _UpdateAdapter(<String, Map<String, Object?>>{
         'api.github.com/repos/redtidev1918/DAViewer/releases/latest': {
@@ -89,6 +96,8 @@ void main() {
           'body': jsonEncode({'tag_name': 'v0.5.9'}),
         },
         'github.com/redtidev1918/DAViewer/releases/latest': {'status': 503},
+        'raw.githubusercontent.com/redtidev1918/DAViewer/main/.github/release-notes/0.5.9.md':
+            {'status': 404},
         'raw.githubusercontent.com/redtidev1918/DAViewer/v0.5.9/.github/release-notes/0.5.9.md':
             {'body': '# 0.5.9\n\n- 版本说明。', 'contentType': 'text/plain'},
       });
