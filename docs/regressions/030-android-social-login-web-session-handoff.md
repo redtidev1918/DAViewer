@@ -192,3 +192,9 @@ The owner reached Google two-step verification and reported a white screen on re
 ### 0.7.3 release decision
 
 - The owner authorized proceeding with 0.7.3 after the merge of PR #157 (`399de20`), with the known Google sign-in HTTP 403 disclosed in `.github/release-notes/0.7.3.md`. Android Verified and Original Incident Verified remain pending, and Issue #156 stays open.
+
+### 0.7.3 release verification
+
+- **Release Verified.** The version PR passed analysis, the app and SDK test suites, branch contract, and Android, Windows and macOS builds. The production release workflow built and published `v0.7.3` from `0ca4ae2f5919d2fdad8acbd8a45273d7025890b6`. The published dependency lock uses hosted DAKit API 1.2.0, Core 2.0.0, Flutter 1.1.0 and Web 0.3.1. [Version PR](https://github.com/redtidev1918/DAViewer/pull/158) · [Release run](https://github.com/redtidev1918/DAViewer/actions/runs/48527048063)
+- The public release contains three platform packages, `SHA256SUMS` and `RELEASE-METADATA.json`. Each package's GitHub SHA-256 digest matches both manifests. The release body includes the Google sign-in HTTP 403 and references the still-open issue. Both deployed download pages returned HTTP 200 and linked to the three `v0.7.3` packages. [Release](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.3) · [中文下载页](https://redtidev1918.github.io/DAViewer/download.html) · [English download page](https://redtidev1918.github.io/DAViewer/en/download.html)
+- The Android device evidence above comes from the isolated debug candidate. Production APK sign-in, session persistence, feed, restart and same-device Chrome comparison were not tested during the release.

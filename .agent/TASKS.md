@@ -17,7 +17,7 @@
 | T-013 | 搜索修复 0.7.1 发布与核验 | DONE | PR #153 与正式发布运行成功；三平台资产、digest、元数据及中英文线上下载页已核验，见 [REG-028](../docs/regressions/028-global-user-lookup.md)。 |
 | T-014 | 搜索历史扩容与列表交互优化 | DONE | 本地 Code Verified；658 测试、旧代码 9 项失败与原生渲染证据见 [REG-029](../docs/regressions/029-search-history-list.md)。用户已恢复发布授权，交付跟进见 T-015。 |
 | T-015 | 搜索历史与标签记录 0.7.2 发布 | IN_PROGRESS | 用户已恢复发版部署授权；按 notes-first 跟进 PR、CI、正式资产与线上下载页。 |
-| T-016 | Android 第三方登录白屏与 OAuth/Web Session 衔接回归 | IN_PROGRESS | ARM64 Debug 候选已安装并完成部分真机验证。当前停在 DeviantArt 第三方登录接口，后续验收见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。Issue #156 保持 Open。 |
+| T-016 | Android 第三方登录白屏与 OAuth/Web Session 衔接回归 | IN_PROGRESS | 0.7.3 发布和资产已核验。Android 真机登录仍停在 DeviantArt 第三方登录接口，后续验收见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。Issue #156 保持 Open。 |
 
 ## 更新规则
 
