@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.3](https://github.com/redtidev1918/DAViewer/compare/v0.7.2...v0.7.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* **auth:** preserve Android OAuth and Google popup handoff ([#157](https://github.com/redtidev1918/DAViewer/issues/157)) ([399de20](https://github.com/redtidev1918/DAViewer/commit/399de201574f7dd7fa1647f92c824da158444ff6))
+
 ## [0.7.2](https://github.com/redtidev1918/DAViewer/compare/v0.7.1...v0.7.2) (2026-11-04)
 
 
