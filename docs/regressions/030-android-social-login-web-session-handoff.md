@@ -9,10 +9,10 @@
 
 Two related but distinct symptoms are now recorded:
 
-1. The repository owner reproduced a white screen during Google third-party sign-in in the Android embedded WebView.
-2. A separate owner-provided Android diagnostic export shows an OAuth login that completed successfully while the website session was not established during the same login-screen visit. Reopening the embedded WebView later established and persisted the website session.
+1. The repository owner clarified the exact white-screen point: Google account selection and authorization complete; the screen turns white when the flow returns to the DeviantArt page inside the Android WebView. This is not a report of the Google account-picker page itself being blank.
+2. The owner-provided Android diagnostic export records an OAuth login that completed successfully while the website session was not established during that same login-screen visit. Reopening the embedded WebView later established and persisted the website session.
 
-Do not collapse these into one proven root cause. The white-screen report is a direct user reproduction; the diagnostic sequence below proves an OAuth/Web Session handoff gap in one observed run, not the exact cause of every Google white screen.
+Treat the return-page white screen and the missing first-visit Web Session as related observations, not one proven root cause. The diagnostic trace shows that OAuth callback handling and token exchange can succeed while the final DeviantArt page/session handoff remains incomplete.
 
 ## Evidence A: Issue #156 report
 
@@ -45,6 +45,7 @@ The uploaded diagnostic export records the following sequence (sensitive identit
 - The callback was received and validated: `oauth.callback.validated`.
 - Token exchange completed and the OAuth session was securely saved.
 - `user/whoami` returned HTTP 200 and the account profile loaded; global OAuth state became `signedIn`.
+- The callback handler initiated a navigation back to DeviantArt `/`; the trace records `load stop path=/` and a successful challenge check, but contains no subsequent `verified_identity`/CSRF report before the user manually closed the login screen.
 - The login screen remained open until the user manually closed it.
 - Web Session state remained `unverified`; the next check logged `restore skipped reason=no_persisted_cookies`.
 - The personalized feed request was blocked with `dakit:authentication:web.session.unavailable`.
@@ -66,6 +67,7 @@ This demonstrates recovery after reopening the WebView, but it is not evidence t
 
 ### Confirmed
 
+- Google account selection and authorization complete, but the return to the DeviantArt page in the Android WebView becomes white; this exact stage was clarified by the repository owner.
 - Google sign-in white screen is reproducible by the repository owner on Android.
 - Issue #156 contains an Android `ERR_CONNECTION_CLOSED` failure while loading the DeviantArt OAuth authorization endpoint.
 - The owner-provided trace contains a successful PKCE callback, token exchange, secure token save, and successful account API request.
@@ -75,7 +77,7 @@ This demonstrates recovery after reopening the WebView, but it is not evidence t
 
 ### Not yet established
 
-- Whether the Google white screen is caused by third-party-cookie policy, WebView version, proxy/TLS/network behavior, provider-side challenge handling, navigation lifecycle, or a combination.
+- Whether the return-page white screen is caused by callback navigation, duplicate callback handling, a failed/blank DeviantArt home document, WebView rendering, cookie policy, proxy/TLS/network behavior, or a combination.
 - Whether `ERR_CONNECTION_CLOSED` and the Google white screen share the same root cause.
 - Whether the observer deadline directly caused the missing Cookie snapshot. The timing is suspicious, but causality requires code-path instrumentation and a controlled reproduction.
 - Why the first feed response was discarded as `credentials_changed`, and whether that discard is expected for an unverified credential rotation or unnecessarily loses a valid response.
@@ -94,9 +96,12 @@ This demonstrates recovery after reopening the WebView, but it is not evidence t
    - Compare with Chrome on the same device and network to separate general connectivity from embedded-WebView behavior.
    - Inspect third-party-cookie settings and provider-required navigation behavior without bypassing provider security checks.
 
-3. **OAuth-to-Web-Session handoff**
+3. **OAuth callback and return-page navigation**
+   - Trace the callback URI through `shouldOverrideUrlLoading`, `onLoadStart`, and `onUpdateVisitedHistory`; confirm a single callback delivery and a single return-to-home navigation.
+   - The current `_handlePossibleOAuthCallback` is called from multiple navigation hooks and invokes both `bridge.addCallback(uri)` and `loadUrl('/')` whenever it sees the callback. Audit this for duplicate delivery: `WebViewOAuthBridge.addCallback` currently forwards each accepted URI and does not itself deduplicate it, despite the caller comment describing the operation as idempotent.
+   - Capture whether the final `/` document actually renders, not just whether `onLoadStop` fires; inspect main-frame errors, HTTP errors, page title/DOM readiness, and a redacted screenshot at the white-screen point.
    - Trace observer start/deadline/dispose/restart around provider redirects and OAuth callback completion.
-   - Ensure OAuth completion triggers a bounded resample of the final DeviantArt page after account identity is available.
+   - Ensure OAuth completion triggers a bounded resample of the final DeviantArt page after account identity is available, including when the previous observer deadline fired during provider navigation.
    - Ensure the login screen does not close or report full sign-in completion solely because OAuth is signed in.
    - Preserve OAuth credentials when Web Session observation is inconclusive.
 
