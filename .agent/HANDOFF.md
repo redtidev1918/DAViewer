@@ -2,6 +2,13 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-10 Android Google 登录白屏位置进一步确认
+
+- 用户明确白屏阶段：Google 账号选择与授权已经完成；返回 DeviantArt 页面时，Android WebView 显示白屏。不是 Google 账号选择器本身白屏。
+- 对照 2026-12-10 日志：OAuth callback 已验证、token exchange 与 secure save 成功，随后应用导航回 DeviantArt `/`；日志有 `load stop path=/` 和 `challenge check passed`，但用户手动关闭登录页前没有 `verified_identity` / CSRF / Web Session report 证据。此前 observer deadline 早于 callback。
+- 新的源码审计方向：`_handlePossibleOAuthCallback` 被 `shouldOverrideUrlLoading`、`onLoadStart`、`onUpdateVisitedHistory` 多处调用，每次命中都会 `addCallback` 并再次 `loadUrl('/')`；但 `WebViewOAuthBridge.addCallback` 本身没有去重。需验证是否产生重复 callback/home navigation，并捕获返回首页时真实 DOM/截图/主框架错误。该点是代码级风险候选，不是已确认根因。
+- 已将白屏阶段和 callback 导航候选补入 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。下一步先围绕“callback 是否重复处理、返回的 DeviantArt 首页是否真正渲染、observer 是否重新采样”做定向审计和回归测试，不再把问题描述为 Google 页面加载失败。
+
 ### 2026-12-10 Android Google 登录白屏与 OAuth/Web Session 衔接回归
 
 - 用户实机反馈：Android 端 Google 第三方登录可复现白屏，并指出还有其他登录细节问题；本次未声称白屏根因已确定。
