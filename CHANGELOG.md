@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.4](https://github.com/redtidev1918/DAViewer/compare/v0.7.3...v0.7.4) (2026-12-10)
+
+
+### Bug Fixes
+
+* **updates:** prefer corrected release notes on main ([#162](https://github.com/redtidev1918/DAViewer/issues/162)) ([c5eb13e](https://github.com/redtidev1918/DAViewer/commit/c5eb13eed23d21af2dc5fa03128598595ea20837))
+
 ## [0.7.3](https://github.com/redtidev1918/DAViewer/compare/v0.7.2...v0.7.3) (2026-12-10)
 
 
