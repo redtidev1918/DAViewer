@@ -1,16 +1,16 @@
 <!-- docsite-release-repo: redtidev1918/DAViewer -->
-<!-- docsite-release-tag: v0.7.3 -->
+<!-- docsite-release-tag: v0.7.4 -->
 # 下载 DAViewer
 
 **语言 / Language:** 中文 · [English](/en/download.md)
 
-<!-- docsite: generated from redtidev1918/DAViewer release v0.7.3; do not edit by hand -->
+<!-- docsite: generated from redtidev1918/DAViewer release v0.7.4; do not edit by hand -->
 
 本页由 GitHub Actions 根据发布资产生成。若页面尚未更新，请到 Releases 查看最新版本。 [Releases](https://github.com/redtidev1918/DAViewer/releases)
 
-## 最新版本：`v0.7.3`（2026-12-10）
+## 最新版本：`v0.7.4`（2026-12-11）
 
-[查看 Release 说明与校验和](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.3)
+[查看 Release 说明与校验和](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.4)
 
 ### 安装
 
@@ -32,8 +32,8 @@
 
 | 平台 | 文件 | 大小 | 下载 |
 |---|---|---|---|
-| Android | `DAViewer-v0.7.3.apk` | 64.6 MB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.3/DAViewer-v0.7.3.apk) |
-| Windows | `DAViewer-v0.7.3-windows.zip` | 14.1 MB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.3/DAViewer-v0.7.3-windows.zip) |
-| macOS | `DAViewer-v0.7.3-macos-unsigned-preview.zip` | 24.3 MB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.3/DAViewer-v0.7.3-macos-unsigned-preview.zip) |
-| 通用 | `RELEASE-METADATA.json` | 2 KB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.3/RELEASE-METADATA.json) |
-| 通用 | `SHA256SUMS` | 0 KB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.3/SHA256SUMS) |
+| Android | `DAViewer-v0.7.4.apk` | 64.6 MB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.4/DAViewer-v0.7.4.apk) |
+| Windows | `DAViewer-v0.7.4-windows.zip` | 14.1 MB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.4/DAViewer-v0.7.4-windows.zip) |
+| macOS | `DAViewer-v0.7.4-macos-unsigned-preview.zip` | 24.3 MB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.4/DAViewer-v0.7.4-macos-unsigned-preview.zip) |
+| 通用 | `RELEASE-METADATA.json` | 2 KB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.4/RELEASE-METADATA.json) |
+| 通用 | `SHA256SUMS` | 0 KB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.4/SHA256SUMS) |
