@@ -1,24 +1,13 @@
 import 'dart:async';
 
-import 'package:dakit_api/dakit_api.dart' show PendingAuthorizationStore;
+import 'package:dakit_api/dakit_api.dart'
+    show PendingAuthorizationStore, PkceFlow;
 import 'package:dakit_core/dakit_core.dart';
 
-import '../network/desktop_uri_launcher.dart';
 import '../diagnostics/app_logger.dart';
 
-/// Routes every DAKit OAuth transaction through the embedded WebView so a
-/// single login establishes both the deviantart.com web Cookie/CSRF session and
-/// the OAuth account — the user signs in once on the DeviantArt login page and
-/// gets both, regardless of which provider (DeviantArt / Google / Apple) they
-/// pick on that page.
-///
-/// The system browser is only a fallback for the rare case where no WebView
-/// listener is subscribed (the login screen is not open).
+/// The login route owns the embedded authorization and its web session.
 final class WebViewOAuthBridge implements ExternalUriLauncher {
-  WebViewOAuthBridge({ExternalUriLauncher? fallback})
-    : _fallback = fallback ?? const DesktopUriLauncher();
-
-  final ExternalUriLauncher _fallback;
   final StreamController<Uri> _launchController =
       StreamController<Uri>.broadcast();
   final StreamController<Uri> _callbackController =
@@ -29,7 +18,18 @@ final class WebViewOAuthBridge implements ExternalUriLauncher {
   String? _pendingState;
   int _launchGeneration = 0;
 
-  /// Authorize URLs that should be loaded in the login WebView.
+  bool ownsPendingAuthorization(Uri? authorize) =>
+      authorize != null &&
+      identical(authorize, _embeddedAuthorize) &&
+      _pendingState?.isNotEmpty == true &&
+      _callbackController.hasListener &&
+      authorize.scheme == 'https' &&
+      authorize.host == 'www.deviantart.com' &&
+      authorize.port == 443 &&
+      authorize.userInfo.isEmpty &&
+      authorize.path == '/oauth2/authorize';
+
+  /// Original SDK requests for the active login screen.
   Stream<Uri> get launchRequests => _launchController.stream;
 
   /// Identifies the embedded launch that successfully received a callback,
@@ -71,7 +71,7 @@ final class WebViewOAuthBridge implements ExternalUriLauncher {
     final state = _pendingState;
     if (state == null ||
         !_matchesRedirect(uri) ||
-        uri.queryParameters['state'] != state) {
+        !PkceFlow.matchesState(uri, state)) {
       return false;
     }
     _pendingState = null;
@@ -106,29 +106,26 @@ final class WebViewOAuthBridge implements ExternalUriLauncher {
   Future<void> launch(Uri uri) async {
     invalidate();
     final generation = _launchGeneration;
-    // The WebLoginScreen subscribes in initState right after its route is
-    // pushed, so give it a short grace period before falling back to the
-    // system browser. Falling back too eagerly would leave the embedded web
-    // session out of sync with the OAuth account.
+    // The login route subscribes in initState. Allow it time to mount, but
+    // never send an abandoned launch to a different browser profile.
     for (var i = 0; i < 25 && !_launchController.hasListener; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       if (generation != _launchGeneration) return;
     }
-    _pendingState = uri.queryParameters['state'];
-    if (_launchController.hasListener) {
-      _embeddedAuthorize = uri;
-      AppLogger.instance.info(
-        'oauthBridge',
-        'authorize dispatched target=embedded listener=true path=${uri.path}',
+    if (!_launchController.hasListener) {
+      throw const DAKitException(
+        kind: DAKitFailureKind.cancelled,
+        code: 'oauth.transaction.cancelled',
+        message: 'The owning login screen is no longer active.',
       );
-      _launchController.add(uri);
-    } else {
-      AppLogger.instance.warning(
-        'oauthBridge',
-        'authorize dispatched target=system listener=false path=${uri.path}',
-      );
-      await _fallback.launch(uri);
     }
+    _pendingState = uri.queryParameters['state'];
+    _embeddedAuthorize = uri;
+    AppLogger.instance.info(
+      'oauthBridge',
+      'authorize dispatched target=login_screen listener=true path=${uri.path}',
+    );
+    _launchController.add(uri);
   }
 
   Future<void> dispose() async {
@@ -139,9 +136,8 @@ final class WebViewOAuthBridge implements ExternalUriLauncher {
   }
 }
 
-/// DAKit 1.2.0 selects the first URI matching the redirect before it validates
-/// state. Admit only the active launch (or matching persisted initial link)
-/// to that selection. DAKit still validates and exchanges the admitted URI.
+/// The SDK owns transaction validation and exchange. Use the same ownership
+/// check before the login UI can claim a callback or navigate home.
 final class _NativeCallbacks implements InitialCallbackUriSource {
   const _NativeCallbacks(this.bridge, this.native, this.pendingStore);
 
@@ -152,11 +148,17 @@ final class _NativeCallbacks implements InitialCallbackUriSource {
   @override
   Stream<Uri> get uris {
     final beforeLaunch = bridge._launchGeneration;
-    return native.uris.where(
-      (uri) =>
-          bridge._launchGeneration > beforeLaunch &&
-          bridge._claimCallback(uri, channel: 'native'),
-    );
+    return native.uris.where((uri) {
+      if (!WebViewOAuthBridge._matchesRedirect(uri)) return false;
+      final launched = bridge._launchGeneration > beforeLaunch;
+      // Distinguish OS delivery from transaction acceptance. Even rejected
+      // probes must not reveal the URI, state, code or validation details.
+      AppLogger.instance.info(
+        'oauthBridge',
+        'native redirect observed launched=$launched pending=${bridge._pendingState != null}',
+      );
+      return launched && bridge._claimCallback(uri, channel: 'native');
+    });
   }
 
   @override
@@ -172,7 +174,7 @@ final class _NativeCallbacks implements InitialCallbackUriSource {
     final pending = await pendingStore.read();
     if (bridge._launchGeneration != generation ||
         pending == null ||
-        callback.queryParameters['state'] != pending.state) {
+        !PkceFlow.matchesState(callback, pending.state)) {
       return null;
     }
     return callback;

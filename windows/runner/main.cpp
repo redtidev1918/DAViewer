@@ -4,11 +4,26 @@
 
 #include <string>
 
+#include "app_activation.h"
 #include "app_links/app_links_plugin_c_api.h"
 #include "flutter_window.h"
 #include "utils.h"
 
+extern "C" __declspec(dllimport) HRESULT DAViewerShutdownWebView() noexcept;
+
 namespace {
+
+// Declare before the Flutter window so the engine and plugin are gone
+// before draining the WebView2 dispatcher on this same UI thread.
+struct RunnerApartment {
+  const HRESULT initialized = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  ~RunnerApartment() {
+    if (FAILED(DAViewerShutdownWebView())) {
+      OutputDebugStringW(L"DAViewer: WebView2 dispatcher shutdown failed\n");
+    }
+    if (SUCCEEDED(initialized)) ::CoUninitialize();
+  }
+};
 
 bool SetStringValue(HKEY key, const wchar_t* name,
                     const std::wstring& value) {
@@ -63,8 +78,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
   // OAuth callbacks launch the registered executable again. Forward the URI
   // to the already-running Flutter instance instead of creating a second app.
-  if (SendAppLinkToInstance()) {
-    return EXIT_SUCCESS;
+  switch (ForwardToRunningInstance(SendAppLink)) {
+    case ActivationResult::kForwarded:
+      return EXIT_SUCCESS;
+    case ActivationResult::kDeliveryFailed:
+      return EXIT_FAILURE;
+    case ActivationResult::kStart:
+      break;
   }
 
   RegisterOAuthProtocol();
@@ -77,7 +97,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
-  ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  RunnerApartment apartment;
 
   flutter::DartProject project(L"data");
 
@@ -100,6 +120,5 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
-  ::CoUninitialize();
   return EXIT_SUCCESS;
 }

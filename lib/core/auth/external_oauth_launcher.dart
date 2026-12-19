@@ -1,12 +1,10 @@
-import 'package:dakit_core/dakit_core.dart';
-
-import '../network/desktop_uri_launcher.dart';
+import 'package:dakit_flutter/dakit_flutter.dart';
 
 /// Opens every authorization in the system browser and remembers the active
 /// URL so the login screen can reopen the same PKCE transaction if needed.
 final class ExternalOAuthLauncher implements ExternalUriLauncher {
   ExternalOAuthLauncher({ExternalUriLauncher? delegate})
-    : _delegate = delegate ?? const DesktopUriLauncher();
+    : _delegate = delegate ?? const SystemUriLauncher();
 
   final ExternalUriLauncher _delegate;
   Uri? _authorizationUri;

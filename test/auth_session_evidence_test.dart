@@ -53,5 +53,11 @@ void main() {
 
     expect(auth.state.status, AuthStatus.signedOut);
     expect(auth.state.isLoggingIn, isFalse);
+    expect(auth.state.error, isNotNull);
+
+    // A closed screen cannot start a browser launch after async cleanup.
+    await auth.retryLogin(isCurrent: () => false);
+    expect(auth.state.error, isNull);
+    expect(auth.state.isLoggingIn, isFalse);
   });
 }

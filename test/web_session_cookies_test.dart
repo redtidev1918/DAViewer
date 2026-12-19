@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:daviewer/core/auth/web_session_controller.dart';
 import 'package:daviewer/core/data/web_session.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -52,6 +53,72 @@ void main() {
     },
   );
   group('WebSession.cookies', () {
+    // Offline WebView2 159.0.4402.55, 2026-12-19. Network.getCookies
+    // returned 1797760068 for the 24h sample and -1 for the session cookie.
+    // flutter_inappwebview_windows 0.6.0 passes both through unmodified.
+    testWidgets('Windows CDP expiry uses seconds and a session sentinel', (
+      tester,
+    ) async {
+      final persistent = PersistedWebCookie.fromBrowserCookie(
+        Cookie(
+          name: 'sample',
+          value: 'x',
+          expiresDate: 1797760068,
+          isSessionOnly: false,
+        ),
+      );
+      expect(persistent.expiresDate?.millisecondsSinceEpoch, 1797760068000);
+      final session = PersistedWebCookie.fromBrowserCookie(
+        Cookie(
+          name: 'session',
+          value: 'x',
+          expiresDate: -1,
+          isSessionOnly: true,
+        ),
+      );
+      expect(session.expiresDate, isNull);
+      expect(session.isSessionOnly, isTrue);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets(
+      'Windows local snapshot written before the seconds fix recovers the original instant',
+      (tester) async {
+        final raw = [
+          for (final t in [1797760068, -1, 1797760068000])
+            PersistedWebCookie(
+              name: 'sample',
+              value: 'x',
+              domain: '.deviantart.com',
+              expiresDate: DateTime.fromMillisecondsSinceEpoch(t),
+              isSessionOnly: t == -1,
+            ).toJson(),
+        ];
+        expect(
+          parsePersistedCookies(raw).first.expiresDate?.millisecondsSinceEpoch,
+          1797760068,
+        );
+        final restored = parsePersistedCookies(raw, localWindowsSnapshot: true);
+        expect(
+          restored.first.expiresDate?.millisecondsSinceEpoch,
+          1797760068000,
+        );
+        expect(restored[1].expiresDate, isNull);
+        expect(
+          restored.last.expiresDate?.millisecondsSinceEpoch,
+          1797760068000,
+        );
+        expect(
+          missingSavedWebCookies(
+            saved: restored,
+            current: const [],
+            now: DateTime.fromMillisecondsSinceEpoch(1797760068001),
+          ),
+          [restored[1]],
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
     test('returns the deviantart cookies with their metadata', () async {
       final expires = DateTime.fromMillisecondsSinceEpoch(2000000000000);
       final session = WebSession(
@@ -91,6 +158,40 @@ void main() {
       );
 
       expect(await session.cookieHeader(), 'a=1; b=2');
+    });
+
+    test('different names are stable without changing same-name precedence', () {
+      // 2026-12-19, Windows REG-031. flutter_inappwebview_windows 0.6.0
+      // forwards Network.getCookies in the order returned by Chromium.
+      // CookieRetrieverNetworkService iterates an absl::flat_hash_map.
+      // https://github.com/chromium/chromium/blob/main/content/browser/devtools/protocol/network_handler.cc#L370-L392
+      // https://abseil.io/docs/cpp/guides/container#iteration-order-instability
+      const host = PersistedWebCookie(
+        name: 'auth',
+        value: 'z=host',
+        domain: 'www.deviantart.com',
+      );
+      const parent = PersistedWebCookie(
+        name: 'auth',
+        value: 'a=parent',
+        domain: '.deviantart.com',
+      );
+      const csrf = PersistedWebCookie(name: 'csrf', value: 'token');
+      const user = PersistedWebCookie(name: 'userinfo', value: 'artist');
+      const expected =
+          'auth=z=host; auth=a=parent; csrf=token; userinfo=artist';
+      expect(
+        WebSession.cookieHeaderFrom(const [user, host, csrf, parent]),
+        expected,
+      );
+      expect(
+        WebSession.cookieHeaderFrom(const [host, parent, user, csrf]),
+        expected,
+      );
+      expect(
+        WebSession.cookieHeaderFrom(const [parent, csrf, host, user]),
+        'auth=a=parent; auth=z=host; csrf=token; userinfo=artist',
+      );
     });
 
     test('returns empty list/header when the cookie manager throws', () async {

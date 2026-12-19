@@ -216,20 +216,33 @@ final class ArtworkFeedController extends StateNotifier<ArtworkFeedState> {
   Future<void> forceRefresh() => _runFirstPageFetch(reason: 'user_refresh');
 
   /// Seeds the feed with a persisted first page so a cold start can render
-  /// the last good content while the refresh runs. The pending refresh (the
-  /// caller starts it right after) still replaces the list, so hydration is
-  /// skipped once any content exists.
-  void hydrate(List<Artwork> items, DateTime refreshedAt) {
-    if (!mounted || items.isEmpty || state.items.isNotEmpty) return;
+  /// the last good content while the refresh runs. A live result takes
+  /// precedence even if that result contains no items.
+  bool hydrate(List<Artwork> items, DateTime refreshedAt) {
+    if (!mounted ||
+        items.isEmpty ||
+        state.items.isNotEmpty ||
+        _firstPageFetched) {
+      return false;
+    }
+    // The disk read can finish after verification failed. Represent that
+    // failure just like a failed refresh over an already visible preview,
+    // so the next healthy transition still requests a live first page.
+    final failure = state.lastRefreshError ?? state.error;
+    final refreshing = _activeFirstPageFetch != null && failure == null;
     _resetPaginationBackoff();
     state = ArtworkFeedState(
       items: List<Artwork>.unmodifiable(items),
       lastSuccessfulRefreshAt: refreshedAt,
-      isLoading: _activeFirstPageFetch != null,
-      phase: _activeFirstPageFetch != null
+      lastRefreshError: failure,
+      isLoading: refreshing,
+      phase: refreshing
           ? FeedRequestPhase.refreshing
+          : failure != null
+          ? FeedRequestPhase.stopped
           : FeedRequestPhase.idle,
     );
+    return true;
   }
 
   /// Resume a failed load after its session prerequisite recovers.

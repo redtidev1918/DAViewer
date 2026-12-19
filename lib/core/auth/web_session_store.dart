@@ -40,7 +40,10 @@ final class WebSessionStore {
     try {
       final result = await _readRaw();
       if (result.containsKey('cookies')) {
-        result['cookies'] = parsePersistedCookies(result['cookies']);
+        result['cookies'] = parsePersistedCookies(
+          result['cookies'],
+          localWindowsSnapshot: Platform.isWindows,
+        );
       }
       return result;
     } on Object catch (error) {

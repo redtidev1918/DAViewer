@@ -6,10 +6,13 @@ import '../runtime/runtime_provider.dart';
 /// Reads the deviantart.com web session cookies.
 final webSessionProvider = Provider<WebSession>(
   (ref) => WebSession(() {
-    final manager = ref.read(runtimeProvider).webViewProxyManager;
+    final manager = ref
+        .read(runtimeProvider)
+        .webViewProxyManager
+        ?.cookieManager;
     if (manager == null) {
       throw StateError('WebView cookie manager is unavailable');
     }
-    return manager.cookieManager;
+    return manager;
   }),
 );

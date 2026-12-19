@@ -205,10 +205,10 @@ packages:
     dependency: "direct main"
     description:
       name: dakit_api
-      sha256: "4cc7779d7b05bba1c3406ffc63fbecc8d34af1426b7ac5786e6cef0d0544945b"
+      sha256: a38f5706c684887912797fbc1afee2cc9b2e6982c022aa3915a90d53290848f2
       url: "https://pub.dev"
     source: hosted
-    version: "1.2.0"
+    version: "1.2.1"
   dakit_core:
     dependency: "direct main"
     description:
@@ -648,6 +648,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.0"
+  oauth2:
+    dependency: transitive
+    description:
+      name: oauth2
+      sha256: "890a032ba1b44fa8dcfeba500e613df0ecbe16aeace13bb0fe1d25eb42cda5b8"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.0.5"
   objective_c:
     dependency: transitive
     description:

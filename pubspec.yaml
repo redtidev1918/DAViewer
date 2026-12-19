@@ -13,7 +13,7 @@ dependencies:
   chewie: ^1.17.4
   crypto: ^3.0.8
   cupertino_icons: ^1.0.8
-  dakit_api: ^1.2.0
+  dakit_api: ^1.2.1
   dakit_core: ^2.0.0
   dakit_web: ^0.3.1
   dakit_flutter: ^1.1.0
@@ -44,7 +44,6 @@ dev_dependencies:
 # changed PUB_HOSTED_URL forces) on the version the committed lock uses.
 dependency_overrides:
   html: 0.15.6
-
 
 flutter:
   uses-material-design: true

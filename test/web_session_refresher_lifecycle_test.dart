@@ -9,6 +9,7 @@ import 'package:daviewer/core/runtime/runtime_provider.dart';
 import 'package:daviewer/core/auth/session_state.dart';
 import 'package:daviewer/core/data/web_session.dart';
 import 'package:daviewer/core/auth/web_session_diagnostics.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,6 +122,30 @@ void main() {
       InAppWebViewPlatform.instance = originalPlatform;
     }
   });
+
+  testWidgets(
+    'Windows session probe denies permission with a non-null native reply',
+    (tester) async {
+      final probe = container.read(webSessionRefresherProvider).refresh();
+      await tester.pump();
+      final browser = platform.browsers.single;
+      final handler = browser.params.onPermissionRequest;
+      expect(handler, isNotNull);
+      final result = await handler!(
+        _Controller(),
+        PermissionRequest(
+          origin: WebUri('https://www.deviantart.com'),
+          resources: [PermissionResourceType.CAMERA],
+        ),
+      );
+      expect(result?.action, PermissionResponseAction.DENY);
+      expect(result!.resources, isEmpty);
+      browser.fail(mainFrame: true);
+      await tester.pump();
+      await probe;
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   testWidgets(
     'native host waits past a CSRF-only stop and observes asynchronous identity',

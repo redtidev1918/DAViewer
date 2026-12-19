@@ -27,6 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 final class _FakeCookieManager extends Fake implements CookieManager {
   String csrfCookie = 'token';
+  List<Cookie>? entries;
   Future<void>? readGate;
   @override
   Future<List<Cookie>> getCookies({
@@ -36,10 +37,11 @@ final class _FakeCookieManager extends Fake implements CookieManager {
     InAppWebViewController? iosBelow11WebViewController,
   }) async {
     await readGate;
-    return <Cookie>[
-      Cookie(name: 'userinfo', value: 'artist'),
-      Cookie(name: 'csrf', value: csrfCookie),
-    ];
+    return entries ??
+        <Cookie>[
+          Cookie(name: 'userinfo', value: 'artist'),
+          Cookie(name: 'csrf', value: csrfCookie),
+        ];
   }
 }
 
@@ -104,6 +106,7 @@ final class _HomeProbeAdapter implements HttpClientAdapter {
   _HomeProbeAdapter({this.username = 'artist'});
   final String username;
   int calls = 0;
+  void Function()? onFetch;
 
   @override
   void close({bool force = false}) {}
@@ -115,6 +118,7 @@ final class _HomeProbeAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     calls += 1;
+    onFetch?.call();
     final escaped = jsonEncode(<String, Object?>{
       '@@publicSession': <String, Object?>{
         'isLoggedIn': true,
@@ -270,6 +274,110 @@ void main() {
     await feed.refresh();
     expect(probe.calls, 1);
     expect(container.read(personalizedFeedProvider).items, hasLength(1));
+  });
+
+  group('Cookie order during verification and RFY', () {
+    // Windows R6 (2026-12-19) discarded a successful RFY response for
+    // credentials_changed. Model CDP's unordered results independently of
+    // actual rotation. Sources are recorded in web_session_cookies_test.dart.
+    final user = Cookie(name: 'userinfo', value: 'artist');
+    final csrf = Cookie(name: 'csrf', value: 'token');
+    final host = Cookie(
+      name: 'auth',
+      value: 'host',
+      domain: 'www.deviantart.com',
+    );
+    final parent = Cookie(
+      name: 'auth',
+      value: 'parent',
+      domain: '.deviantart.com',
+    );
+
+    test(
+      'reordering distinct names preserves the server verification',
+      () async {
+        final cookies = _FakeCookieManager()..entries = [user, csrf];
+        final probe = _HomeProbeAdapter()
+          ..onFetch = () => cookies.entries = [csrf, user];
+        final container = feedContainer(_RfyAdapter(), probe, cookies: cookies);
+        final status = container.read(webSessionStatusProvider.notifier);
+        status.state = const WebSessionStatus(
+          state: WebSessionStatusState.unverified,
+        );
+        await status.check(force: true);
+
+        expect(probe.calls, 1);
+        expect(container.read(webSessionStatusProvider).isHealthy, isTrue);
+        expect(status.verifiedCredentialFingerprint, isNotNull);
+      },
+    );
+
+    test('a different name order keeps the same first-page owner', () async {
+      final cookies = _FakeCookieManager()
+        ..entries = [user, host, csrf, parent];
+      final probe = _HomeProbeAdapter();
+      final rfy = _RfyAdapter()
+        ..onFetch = () => cookies.entries = [csrf, host, parent, user];
+      final container = feedContainer(rfy, probe, cookies: cookies);
+      final feed = container.read(personalizedFeedProvider.notifier);
+      await feed.refresh();
+
+      expect(container.read(personalizedFeedProvider).items, hasLength(1));
+      expect(container.read(artworkStoreProvider)['12345'], isNotNull);
+      expect(
+        container.read(personalizedSessionStatusProvider).phase,
+        PersonalizedSessionPhase.usable,
+      );
+      cookies.entries = [host, user, parent, csrf];
+      await feed.refresh();
+      expect(rfy.cursors, ['initial']);
+      expect(probe.calls, 0);
+    });
+
+    final changes = <String, List<Cookie>>{
+      'changed value': [
+        user,
+        host,
+        Cookie(name: 'csrf', value: 'rotated'),
+        parent,
+      ],
+      'removed cookie': [user, host, parent],
+      'added cookie': [
+        user,
+        host,
+        csrf,
+        parent,
+        Cookie(name: 'extra', value: 'new'),
+      ],
+      'reversed same-name cookies': [user, parent, csrf, host],
+    };
+    for (final change in changes.entries) {
+      test('an unverified ${change.key} discards the first page', () async {
+        final cookies = _FakeCookieManager()
+          ..entries = [user, host, csrf, parent];
+        final rfy = _RfyAdapter()
+          ..onFetch = () => cookies.entries = change.value;
+        final container = feedContainer(
+          rfy,
+          _HomeProbeAdapter(),
+          cookies: cookies,
+        );
+        await container.read(personalizedFeedProvider.notifier).refresh();
+
+        final feed = container.read(personalizedFeedProvider);
+        expect(rfy.cursors, ['initial']);
+        expect(feed.items, isEmpty);
+        expect(
+          feed.error,
+          isA<DAKitException>().having(
+            (error) => error.code,
+            'code',
+            'rfy.session.unverified',
+          ),
+        );
+        expect(container.read(artworkStoreProvider)['12345'], isNull);
+      });
+    }
   });
 
   for (final verifiedRotation in [false, true]) {

@@ -174,6 +174,8 @@ final class AppStrings {
   String get loginSuccess => _lang == AppLanguage.zh ? '登录成功' : 'Signed in';
   String get syncingAfterLogin =>
       _lang == AppLanguage.zh ? '正在同步登录状态…' : 'Syncing your session…';
+  String get leaveBeforeVerification =>
+      _lang == AppLanguage.zh ? '暂不验证，退出' : 'Leave without verifying';
   String loginFailed(String detail) =>
       _lang == AppLanguage.zh ? '登录失败：$detail' : 'Sign-in failed: $detail';
   String get loginRecoveryStorageUnavailable => _lang == AppLanguage.zh
@@ -183,11 +185,31 @@ final class AppStrings {
       ? '官方授权已返回，但系统无法安全保存登录。请重新启动 DAViewer 后再试，这不是账号或网络错误。'
       : 'Authorization returned, but the system could not securely save the session. Restart DAViewer and try again; this is not an account or network error.';
   String get loginCallbackTimeout => _lang == AppLanguage.zh
-      ? '没有收到登录回传。请稍后重新尝试。'
-      : 'No sign-in callback arrived. Try again shortly.';
+      ? '授权已超时。请点右上角的刷新按钮，重新开始登录。'
+      : 'Authorization timed out. Select Refresh at the top right to start again.';
+  String get loginAccountTimeout => _lang == AppLanguage.zh
+      ? '授权成功，读取账号资料超时。请点刷新重试。'
+      : 'Authorized, but loading your profile timed out. Select Refresh to try again.';
   String get loginBrowserOpenFailed => _lang == AppLanguage.zh
       ? '无法打开官方登录页。请检查网络后重试。'
       : 'Could not open the official sign-in page. Check the network and try again.';
+  String get loginWebView2Unavailable => _lang == AppLanguage.zh
+      ? '无法启动 WebView2 登录窗口。请点击右上角的刷新按钮重试。如果仍无法打开，请重启 DAViewer。'
+      : 'WebView2 could not start the sign-in window. Use Refresh at the top right to try again. If the problem persists, restart DAViewer.';
+  String get googleLoginWarning => _lang == AppLanguage.zh
+      ? 'Google 登录可能失败或遇到 403。请使用注册时的登录方式，并按页面提示完成验证。'
+      : 'Google sign-in may fail or return 403. Use the method you signed up with and follow the page prompts.';
+  String get recommendationsHomeDenied => _lang == AppLanguage.zh
+      ? 'DeviantArt 首页拒绝访问（403）。请在应用内验证同一账号，以使用个性化推荐。'
+      : 'DeviantArt denied access to the homepage (403). Verify the same account in the app for personalized recommendations.';
+  String get socialSignInRejected => _lang == AppLanguage.zh
+      ? 'DeviantArt 未接受此次第三方登录（403）。请按网页提示使用注册时的登录方式。'
+      : 'DeviantArt declined this social sign-in (403). Follow the page prompts and use the method you signed up with.';
+  String get verifyWebSessionHint => _lang == AppLanguage.zh
+      ? '应用已获授权。请在此验证同一账号，以使用个性化推荐。'
+      : 'App authorized. Verify the same account here for personalized recommendations.';
+  String get verifyWebSession =>
+      _lang == AppLanguage.zh ? '验证网页会话' : 'Verify session';
   String get loginNetworkFailure => _lang == AppLanguage.zh
       ? '授权服务暂时无法连接。请在设置中检查网络代理后重试。'
       : 'The authorization service is temporarily unreachable. Check the proxy in Settings and try again.';

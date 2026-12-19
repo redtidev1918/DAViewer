@@ -622,7 +622,7 @@ Future<void> _hydratePersonalizedFeedFromCache(
             .difference(snapshot.savedAt)
             .inMinutes
             .abs();
-        controller.hydrate(snapshot.items, snapshot.savedAt);
+        if (!controller.hydrate(snapshot.items, snapshot.savedAt)) return;
         AppLogger.instance.info(
           'home',
           'personalized feed hydrated from cache '

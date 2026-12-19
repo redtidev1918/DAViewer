@@ -77,6 +77,7 @@ final class AuthController extends StateNotifier<AuthState> {
   bool _loggingIn = false;
   int _authEpoch = 0;
   Future<void>? _loginOperation;
+  Object? _loginOwner;
   Future<void>? _accountLoad;
   Future<void>? _manualCheck;
   DateTime? _lastManualCheck;
@@ -86,7 +87,8 @@ final class AuthController extends StateNotifier<AuthState> {
   AppRuntime get _runtime => _ref.read(runtimeProvider);
   AppLogger get _log => AppLogger.instance;
 
-  bool _isCurrentEpoch(int epoch) => epoch == _authEpoch;
+  bool _isCurrentEpoch(int epoch) =>
+      mounted && _ref.mounted && epoch == _authEpoch;
 
   Future<void> initialize() async {
     if (_initializing || state.status != AuthStatus.unknown) return;
@@ -94,23 +96,37 @@ final class AuthController extends StateNotifier<AuthState> {
 
     final runtime = _runtime;
     if (runtime.isConfigured && runtime.oauth != null) {
+      // 1. A cold browser redirect is a new login attempt. Its failure says
+      // nothing about any saved token. Always apply the normal logout fence
+      // and token checks below if DAKit did not commit a new session.
+      final epoch = _authEpoch;
+      AuthTokens? resumed;
       try {
-        // 1. Resume an interrupted OAuth transaction (e.g. cold-start callback
-        //    from the system browser). Returns null when there is nothing to
-        //    resume, which is the normal case on every regular restart.
-        final restored = await runtime.oauth!.resumePending(
-          waitForCallback: false,
+        resumed = await runtime.oauth!.resumePending(waitForCallback: false);
+      } on Object catch (error) {
+        _log.warning(
+          'auth',
+          'initialize: browser authorization not resumed errorType=${error.runtimeType}',
         );
-        if (restored != null) {
+      }
+      if (!_isCurrentEpoch(epoch)) {
+        _initializing = false;
+        return;
+      }
+      if (resumed != null) {
+        // Replace a prior logout marker only after successful token storage,
+        // just as for a callback delivered to the running application.
+        await AppPreferences.saveOAuthSessionKnown(true);
+        if (_isCurrentEpoch(epoch)) {
           _log.info('auth', 'initialize: resumed pending OAuth login');
-          // Sign in immediately; the account profile loads in the background
-          // so the splash can hand off to Home without waiting on /user/whoami.
           state = const AuthState(status: AuthStatus.signedIn);
           unawaited(_startAccountLoad(runtime));
-          _initializing = false;
-          return;
         }
+        _initializing = false;
+        return;
+      }
 
+      try {
         // 2. A recorded explicit logout is authoritative even when
         //    secure-storage cleanup failed: the user asked to leave, so a
         //    leftover local token must never revive the signed-in UI on the
@@ -237,11 +253,8 @@ final class AuthController extends StateNotifier<AuthState> {
   /// Starts a fresh OAuth login from the login screen. A stale in-flight
   /// transaction from an earlier visit must never block the new one, otherwise
   /// the user can complete the WebView login but the app stays signed out.
-  Future<void> retryLogin() async {
-    if (state.status == AuthStatus.signedIn) return;
-    await cancelLogin();
-    await login();
-  }
+  Future<void> retryLogin({Object? owner, bool Function()? isCurrent}) =>
+      _endLogin(owner: owner, restartIf: isCurrent ?? () => true);
 
   /// Confirms the OAuth token is still accepted by DeviantArt, forcing one
   /// refresh so a server-revoked token cannot keep the signed-in UI alive.
@@ -307,29 +320,12 @@ final class AuthController extends StateNotifier<AuthState> {
     );
     try {
       _log.info('auth', 'login: starting OAuth authorize');
-      // Bounded authorize: a WebView/plugin that never returns the callback
-      // must not leave the login flow spinning forever. Five minutes covers
-      // password entry and 2FA; on timeout the transaction is cancelled and
-      // the abandoned future is swallowed.
-      final authorize = runtime.oauth!.authorize();
-      try {
-        await authorize.timeout(const Duration(minutes: 5));
-      } on TimeoutException {
-        if (!_isCurrentEpoch(epoch)) return;
-        _log.warning(
-          'auth',
-          'login: OAuth authorize timed out after 5min; abandoning',
-        );
-        await _cancelPendingBestEffort(runtime, 'authorize_timeout');
-        // The abandoned authorize future may still complete (or fail) later;
-        // observe it silently so it cannot become an unhandled error.
-        unawaited(authorize.then((_) {}, onError: (Object _) {}));
-        state = AuthState(
-          status: AuthStatus.signedOut,
-          error: TimeoutException('OAuth login timed out'),
-        );
-        return;
+      // DAKit owns the deadline and releases its single-flight future before
+      // reporting timeout. Never attach a retry to a cancelling SDK operation.
+      if (runtime.oauth!.isAuthorizing) {
+        throw TimeoutException('Previous authorization is still closing');
       }
+      await runtime.oauth!.authorize();
       if (!_isCurrentEpoch(epoch)) return;
       await AppPreferences.saveOAuthSessionKnown(true);
       if (!_isCurrentEpoch(epoch)) return;
@@ -359,8 +355,16 @@ final class AuthController extends StateNotifier<AuthState> {
 
   /// Ends an abandoned PKCE transaction and waits until single-flight state is
   /// clear, so the next login creates a new authorize URL immediately.
-  Future<void> cancelLogin() async {
+  Future<void> cancelLogin({Object? owner}) {
+    if (owner != null && !identical(owner, _loginOwner)) {
+      return Future<void>.value();
+    }
+    return _endLogin();
+  }
+
+  Future<void> _endLogin({Object? owner, bool Function()? restartIf}) async {
     if (state.status == AuthStatus.signedIn) return;
+    _loginOwner = owner;
     final epoch = ++_authEpoch;
     final runtime = _runtime;
     final active = _loginOperation;
@@ -378,6 +382,7 @@ final class AuthController extends StateNotifier<AuthState> {
     _loginOperation = null;
     if (state.status != AuthStatus.signedIn) {
       state = const AuthState(status: AuthStatus.signedOut);
+      if (restartIf?.call() == true && _isCurrentEpoch(epoch)) await login();
     }
   }
 
@@ -388,6 +393,7 @@ final class AuthController extends StateNotifier<AuthState> {
     // network revocation or secure-storage cleanup. Neither failure may sign
     // the user back in on the next launch.
     _authEpoch += 1;
+    _loginOwner = null;
     _runtime.webViewOAuthBridge?.invalidate();
     state = const AuthState(status: AuthStatus.signedOut);
     // Fence Web/RFY work immediately, before network revocation can stall.

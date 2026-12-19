@@ -241,10 +241,16 @@ final class WebSessionRefresher {
       await _ref.read(webSessionControllerProvider.notifier).cookieMutations;
       if (!_current(completion)) return;
       final runtime = _ref.read(runtimeProvider);
-      final environment = await runtime.webViewProxyManager?.prepare();
+      final manager = runtime.webViewProxyManager;
+      final environment = await manager?.prepare();
       if (!_current(completion)) return;
+      if (manager?.requiresEnvironment == true && environment == null) {
+        await _dispose(null, completion, 'environment_unavailable');
+        return;
+      }
       final headless = HeadlessInAppWebView(
         webViewEnvironment: environment,
+        onPermissionRequest: webSessionPermissionHandler,
         initialSize: const Size(480, 800),
         initialSettings: InAppWebViewSettings(
           javaScriptEnabled: true,
