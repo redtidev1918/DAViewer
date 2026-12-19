@@ -3,17 +3,11 @@ import 'dart:async';
 import 'package:dakit_api/dakit_api.dart'
     show PendingAuthorizationStore, PkceFlow;
 import 'package:dakit_core/dakit_core.dart';
-import 'package:dakit_flutter/dakit_flutter.dart' show SystemUriLauncher;
 
 import '../diagnostics/app_logger.dart';
 
-/// A single DAKit authorization may be opened in the system browser or
-/// the embedded WebView. Only the latter shares the app's web session.
+/// The login route owns the embedded authorization and its web session.
 final class WebViewOAuthBridge implements ExternalUriLauncher {
-  WebViewOAuthBridge({ExternalUriLauncher? fallback})
-    : _fallback = fallback ?? const SystemUriLauncher();
-
-  final ExternalUriLauncher _fallback;
   final StreamController<Uri> _launchController =
       StreamController<Uri>.broadcast();
   final StreamController<Uri> _callbackController =
@@ -23,12 +17,10 @@ final class WebViewOAuthBridge implements ExternalUriLauncher {
   Uri? _embeddedAuthorize;
   String? _pendingState;
   int _launchGeneration = 0;
-  int? _openingBrowser;
 
-  bool canContinueInBrowser(Uri? authorize) =>
+  bool ownsPendingAuthorization(Uri? authorize) =>
       authorize != null &&
       identical(authorize, _embeddedAuthorize) &&
-      _openingBrowser == null &&
       _pendingState?.isNotEmpty == true &&
       _callbackController.hasListener &&
       authorize.scheme == 'https' &&
@@ -36,27 +28,6 @@ final class WebViewOAuthBridge implements ExternalUriLauncher {
       authorize.port == 443 &&
       authorize.userInfo.isEmpty &&
       authorize.path == '/oauth2/authorize';
-
-  /// Only an explicit user action may open the original DAKit authorization.
-  /// Never forward a provider popup, current WebView URL or a new transaction.
-  Future<bool> continueInBrowser(Uri authorize) async {
-    if (!canContinueInBrowser(authorize)) return false;
-    final generation = _launchGeneration;
-    _openingBrowser = generation;
-    try {
-      await _fallback.launch(authorize);
-      return generation == _launchGeneration;
-    } on Object catch (error) {
-      // Launcher exceptions may include the full authorization URL.
-      AppLogger.instance.warning(
-        'oauthBridge',
-        'browser handoff failed errorType=${error.runtimeType}',
-      );
-      return false;
-    } finally {
-      if (_openingBrowser == generation) _openingBrowser = null;
-    }
-  }
 
   /// Original SDK requests for the active login screen.
   Stream<Uri> get launchRequests => _launchController.stream;
@@ -127,7 +98,6 @@ final class WebViewOAuthBridge implements ExternalUriLauncher {
 
   void invalidate() {
     _launchGeneration++;
-    _openingBrowser = null;
     _embeddedAuthorize = null;
     _pendingState = null;
   }
@@ -136,29 +106,26 @@ final class WebViewOAuthBridge implements ExternalUriLauncher {
   Future<void> launch(Uri uri) async {
     invalidate();
     final generation = _launchGeneration;
-    // The WebLoginScreen subscribes in initState right after its route is
-    // pushed, so give it a short grace period before falling back to the
-    // system browser. Falling back too eagerly would leave the embedded web
-    // session out of sync with the OAuth account.
+    // The login route subscribes in initState. Allow it time to mount, but
+    // never send an abandoned launch to a different browser profile.
     for (var i = 0; i < 25 && !_launchController.hasListener; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       if (generation != _launchGeneration) return;
     }
-    _pendingState = uri.queryParameters['state'];
-    if (_launchController.hasListener) {
-      _embeddedAuthorize = uri;
-      AppLogger.instance.info(
-        'oauthBridge',
-        'authorize dispatched target=login_screen listener=true path=${uri.path}',
+    if (!_launchController.hasListener) {
+      throw const DAKitException(
+        kind: DAKitFailureKind.cancelled,
+        code: 'oauth.transaction.cancelled',
+        message: 'The owning login screen is no longer active.',
       );
-      _launchController.add(uri);
-    } else {
-      AppLogger.instance.warning(
-        'oauthBridge',
-        'authorize dispatched target=system listener=false path=${uri.path}',
-      );
-      await _fallback.launch(uri);
     }
+    _pendingState = uri.queryParameters['state'];
+    _embeddedAuthorize = uri;
+    AppLogger.instance.info(
+      'oauthBridge',
+      'authorize dispatched target=login_screen listener=true path=${uri.path}',
+    );
+    _launchController.add(uri);
   }
 
   Future<void> dispose() async {

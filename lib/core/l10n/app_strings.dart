@@ -174,6 +174,8 @@ final class AppStrings {
   String get loginSuccess => _lang == AppLanguage.zh ? '登录成功' : 'Signed in';
   String get syncingAfterLogin =>
       _lang == AppLanguage.zh ? '正在同步登录状态…' : 'Syncing your session…';
+  String get leaveBeforeVerification =>
+      _lang == AppLanguage.zh ? '暂不验证，退出' : 'Leave without verifying';
   String loginFailed(String detail) =>
       _lang == AppLanguage.zh ? '登录失败：$detail' : 'Sign-in failed: $detail';
   String get loginRecoveryStorageUnavailable => _lang == AppLanguage.zh
@@ -195,30 +197,17 @@ final class AppStrings {
       ? '无法启动 WebView2 登录窗口。请点击右上角的刷新按钮重试。如果仍无法打开，请重启 DAViewer。'
       : 'WebView2 could not start the sign-in window. Use Refresh at the top right to try again. If the problem persists, restart DAViewer.';
   String get googleLoginWarning => _lang == AppLanguage.zh
-      ? 'Google 登录可能失败。请使用注册时的登录方式。若卡住，请保留此页，尝试浏览器授权。'
-      : 'Google sign-in may fail. Use the method you signed up with. If it stalls, keep this page open and try your browser.';
-  String get browserAuthorizationOpened => _lang == AppLanguage.zh
-      ? '请保留此页，在浏览器中完成授权。若提示打开 DA Viewer，请选择「打开」。'
-      : 'Keep this page open and finish authorization in your browser. If prompted to open DA Viewer, choose Open.';
-  String get authorizeInBrowser =>
-      _lang == AppLanguage.zh ? '浏览器授权' : 'Use browser';
-  String get loginMethodHint => _lang == AppLanguage.zh
-      ? '建议使用系统浏览器。用 Google 注册的账号，请在 DeviantArt 选择 Google 登录。'
-      : 'We recommend your system browser. If you signed up with Google, choose Google on DeviantArt.';
-  String get loginBrowserSessionHint => _lang == AppLanguage.zh
-      ? 'Google 登录仍可能失败或遇到 403。授权后，个性化推荐可能需要在应用内验证同一账号。'
-      : 'Google sign-in may still fail or return 403. Personalized recommendations may require verifying the same account in the app.';
-  String get loginEmbedded =>
-      _lang == AppLanguage.zh ? '在应用内登录' : 'Sign in within the app';
-  String get browserAuthorizationFailed => _lang == AppLanguage.zh
-      ? '无法打开系统浏览器。请检查默认浏览器后重试，或继续在此登录。'
-      : 'Could not open your browser. Check your default browser and retry, or continue signing in here.';
+      ? 'Google 登录可能失败或遇到 403。请使用注册时的登录方式，并按页面提示完成验证。'
+      : 'Google sign-in may fail or return 403. Use the method you signed up with and follow the page prompts.';
+  String get recommendationsHomeDenied => _lang == AppLanguage.zh
+      ? 'DeviantArt 首页拒绝访问（403）。请在应用内验证同一账号，以使用个性化推荐。'
+      : 'DeviantArt denied access to the homepage (403). Verify the same account in the app for personalized recommendations.';
   String get socialSignInRejected => _lang == AppLanguage.zh
       ? 'DeviantArt 未接受此次第三方登录（403）。请按网页提示使用注册时的登录方式。'
       : 'DeviantArt declined this social sign-in (403). Follow the page prompts and use the method you signed up with.';
   String get verifyWebSessionHint => _lang == AppLanguage.zh
-      ? '应用已获授权。系统浏览器的登录状态不会同步，个性化推荐还需在此验证同一账号。'
-      : 'App authorized. Your browser session stays separate. Verify the same account here for personalized recommendations.';
+      ? '应用已获授权。请在此验证同一账号，以使用个性化推荐。'
+      : 'App authorized. Verify the same account here for personalized recommendations.';
   String get verifyWebSession =>
       _lang == AppLanguage.zh ? '验证网页会话' : 'Verify session';
   String get loginNetworkFailure => _lang == AppLanguage.zh

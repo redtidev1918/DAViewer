@@ -11,9 +11,9 @@ void main() {
     expect(zh.googleLoginWarning, contains('Google'));
     expect(en.googleLoginWarning, contains('Google'));
     for (final language in [en, zh]) {
-      expect(language.loginMethodHint, contains('Google'));
-      expect(language.loginBrowserSessionHint, contains('403'));
-      expect(language.loginEmbedded, isNot(language.authorizeInBrowser));
+      expect(language.googleLoginWarning, contains('403'));
+      expect(language.recommendationsHomeDenied, contains('403'));
+      expect(language.verifyWebSessionHint, isNot(contains('403')));
     }
   });
 

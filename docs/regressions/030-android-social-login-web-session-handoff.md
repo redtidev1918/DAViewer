@@ -7,9 +7,17 @@
 
 **Related report:** [Issue #156](https://github.com/redtidev1918/DAViewer/issues/156)
 
+## Embedded login candidate, 2026-12-19
+
+The system browser experiment below was retired. The current candidate
+uses the embedded session for authorization and verification. Check the
+specific social XHR and the post-authorization homepage separately. Only
+the latter can trigger the homepage verification action. Acceptance requires
+the [personalized feed and restart checks](../release-gate.md).
+
 ## Android browser recovery candidate, 2026-12-19
 
-The latest isolated debug APK `reg030-074-browser4` is ARM64 only,
+The previous isolated debug APK `reg030-074-browser4` is ARM64 only,
 `app.daviewer.reg030`, 0.7.4+243. APK SHA-256
 `54a45eee4b5a7d30d73c78ff23d1b35702f73bf53d02f2ca7ac25586eb296906`.
 Its signing certificate matches the earlier candidates. All 136 Dart
@@ -26,7 +34,7 @@ feed or force-stop recovery was verified on Android.
 transaction. The later 403 evidence comes from the separate 2026-12-10
 device run below. A shared cause has not been established.
 
-Android now offers browser authorization during a live embedded transaction,
+That Android candidate offered browser authorization during a live embedded transaction,
 including while a popup stalls. A specific notice requires an HTTP 403 on the
 observed HTTPS DeviantArt social sign-in subresource in its official opener.
 Other challenges retain normal handling. Handoff reuses the original DAKit

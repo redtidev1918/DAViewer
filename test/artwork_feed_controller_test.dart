@@ -14,6 +14,78 @@ void main() {
     media: const <MediaAsset>[],
   );
 
+  for (final lateCache in [true, false]) {
+    test('cold start recovers once when cache arrives '
+        '${lateCache ? 'after' : 'before'} a verification failure', () async {
+      const failure = DAKitException(
+        kind: DAKitFailureKind.network,
+        code: 'rfy.session.unverified',
+        message: 'The personalized web session could not be confirmed.',
+      );
+      final savedAt = DateTime.utc(2026, 12, 19);
+      final reasons = <String>[];
+      final controller = ArtworkFeedController(
+        (_) async {
+          if (reasons.length == 1) throw failure;
+          return Page<Artwork>(items: [artwork(2)], hasMore: false);
+        },
+        autoLoad: false,
+        onRequestStarted: reasons.add,
+      );
+      addTearDown(controller.dispose);
+
+      // Home starts the live request and disk read independently. The
+      // verification failure can settle on either side of the cache read.
+      final refresh = controller.refresh();
+      if (!lateCache) controller.hydrate([artwork(1)], savedAt);
+      await refresh;
+      if (lateCache) {
+        expect(controller.state.error, same(failure));
+        controller.hydrate([artwork(1)], savedAt);
+      }
+      final preview = controller.state;
+      expect(preview.items.single.id, 'art-1');
+      expect(preview.lastSuccessfulRefreshAt, savedAt);
+      expect(preview.isLoading, isFalse);
+      expect(reasons, ['initial_load']);
+
+      // The healthy transition is the sole recovery trigger. No manual
+      // refresh should be needed, even if the cache finished last.
+      await controller.recoverInitialPage();
+      await controller.recoverInitialPage();
+      expect(reasons, ['initial_load', 'session_recovered']);
+      expect(preview.lastRefreshError, same(failure));
+      expect(controller.state.items.single.id, 'art-2');
+      expect(controller.state.lastRefreshError, isNull);
+      expect(controller.state.error, isNull);
+    });
+  }
+
+  test('cold start keeps an empty live first page over a late cache', () async {
+    final reasons = <String>[];
+    final controller = ArtworkFeedController(
+      (_) async => const Page<Artwork>(items: [], hasMore: false),
+      autoLoad: false,
+      onRequestStarted: reasons.add,
+    );
+    addTearDown(controller.dispose);
+
+    await controller.refresh();
+    final live = controller.state;
+    expect(live.items, isEmpty);
+    expect(live.paginationExhausted, isTrue);
+    expect(live.error, isNull);
+    controller.hydrate([artwork(1)], DateTime.utc(2026, 12, 19));
+    await controller.recoverInitialPage();
+    expect(controller.state.items, isEmpty);
+    expect(controller.state.paginationExhausted, isTrue);
+    expect(
+      controller.state.lastSuccessfulRefreshAt,
+      live.lastSuccessfulRefreshAt,
+    );
+    expect(reasons, ['initial_load']);
+  });
+
   testWidgets('obsolete pagination timeout cancels only its own request', (
     tester,
   ) async {

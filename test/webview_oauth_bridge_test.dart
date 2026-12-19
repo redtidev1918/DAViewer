@@ -5,19 +5,6 @@ import 'package:dakit_core/dakit_core.dart';
 import 'package:daviewer/core/auth/webview_oauth_bridge.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-final class _Browser implements ExternalUriLauncher {
-  final requests = <Uri>[];
-  Completer<void>? wait;
-  bool fail = false;
-
-  @override
-  Future<void> launch(Uri uri) async {
-    requests.add(uri);
-    if (fail) throw StateError('synthetic launcher error');
-    await wait?.future;
-  }
-}
-
 final class _InitialLink implements InitialCallbackUriSource {
   Uri? link;
 
@@ -46,11 +33,31 @@ final class _PendingStore implements PendingAuthorizationStore {
 }
 
 void main() {
+  test('an absent login screen cancels the launch', () async {
+    final bridge = WebViewOAuthBridge();
+    addTearDown(bridge.dispose);
+    final config = OAuthConfig(
+      clientId: 'test',
+      redirectUri: Uri.parse('dakit://oauth/callback'),
+    );
+    final uri = PkceFlow().start(config).authorizationUri;
+    await expectLater(
+      bridge.launch(uri),
+      throwsA(
+        isA<DAKitException>().having(
+          (e) => e.kind,
+          'kind',
+          DAKitFailureKind.cancelled,
+        ),
+      ),
+    );
+    expect(bridge.ownsPendingAuthorization(uri), isFalse);
+  });
+
   test(
-    'browser continuation keeps one PKCE owner across retries and replacement',
+    'only the current embedded launch can complete and return home once',
     () async {
-      final browser = _Browser();
-      final bridge = WebViewOAuthBridge(fallback: browser);
+      final bridge = WebViewOAuthBridge();
       addTearDown(bridge.dispose);
       final launches = <Uri>[];
       final callbacks = <Uri>[];
@@ -64,31 +71,16 @@ void main() {
       );
       final first = PkceFlow().start(config).authorizationUri;
       final next = PkceFlow().start(config).authorizationUri;
-      expect(bridge.canContinueInBrowser(null), isFalse);
+      expect(bridge.ownsPendingAuthorization(null), isFalse);
       await bridge.launch(first);
-      expect(bridge.canContinueInBrowser(first), isTrue);
+      expect(bridge.ownsPendingAuthorization(first), isTrue);
       expect(
-        await bridge.continueInBrowser(Uri.parse(first.toString())),
+        bridge.ownsPendingAuthorization(Uri.parse(first.toString())),
         isFalse,
       );
-      browser.fail = true;
-      expect(await bridge.continueInBrowser(first), isFalse);
-      expect(bridge.canContinueInBrowser(first), isTrue);
-      browser.fail = false;
-      final gate = browser.wait = Completer<void>();
-      final opening = bridge.continueInBrowser(first);
-      expect(await bridge.continueInBrowser(first), isFalse);
       await bridge.launch(next);
-      expect(await bridge.continueInBrowser(first), isFalse);
-      final nextGate = browser.wait = Completer<void>();
-      final nextOpening = bridge.continueInBrowser(next);
-      gate.complete();
-      expect(await opening, isFalse);
-      expect(bridge.canContinueInBrowser(next), isFalse);
-      nextGate.complete();
-      expect(await nextOpening, isTrue);
-      expect(browser.requests, [first, first, next]);
-      expect(browser.requests.last, same(next));
+      expect(bridge.ownsPendingAuthorization(first), isFalse);
+      expect(bridge.abandon(first), isFalse);
       Uri callback(Uri uri) => config.redirectUri.replace(
         queryParameters: {
           'state': uri.queryParameters['state']!,
@@ -106,17 +98,18 @@ void main() {
         },
       );
       expect(bridge.addCallback(ambiguous, authorize: next), isFalse);
-      expect(bridge.canContinueInBrowser(next), isTrue);
+      expect(bridge.ownsPendingAuthorization(next), isTrue);
       expect(bridge.addCallback(callback(next), authorize: next), isTrue);
-      expect(await bridge.continueInBrowser(next), isFalse);
+      expect(bridge.addCallback(callback(next), authorize: next), isFalse);
+      expect(bridge.ownsPendingAuthorization(next), isFalse);
       await Future<void>.delayed(Duration.zero);
       expect(launches, [first, next]);
       expect(callbacks, [callback(next)]);
       expect(homes, [next]);
       await bridge.launch(next);
       bridge.abandon(next);
-      expect(await bridge.continueInBrowser(next), isFalse);
-      expect(browser.requests, hasLength(3));
+      expect(bridge.ownsPendingAuthorization(next), isFalse);
+      expect(bridge.addCallback(callback(next), authorize: next), isFalse);
     },
   );
 

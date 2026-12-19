@@ -2,6 +2,17 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-19 Windows 第七版推荐与会话恢复
+
+- 沿用 `codex/windows-login-recovery` 的未提交登录修改。修正 Windows Cookie 顺序与过期时间、首页验证期间点「完成」提前退出的问题。第六版现场失败、第七版输入指纹和实测分见 [REG-031](../docs/regressions/031-windows-login.md#embedded-session-and-personalized-feed)。
+- 客户端格式、分析、定向及完整测试通过。未在第七版重试 Google、首次授权、滚动翻页或重启后的画面检查，未安装 Android。继续发布前先核实 [DAKit #55](https://github.com/redtidev1918/DAKit/pull/55) 的正式包，再移除联测覆盖并复测。
+
+### 2026-12-19 Windows 第六版网页会话与推荐验收
+
+- 固定第六版 x64 和 DAKit 联测提交 `5bf4aab`。产物、首次启动、验证入口和推荐请求分开记录在 [REG-031](../docs/regressions/031-windows-login.md#embedded-session-and-personalized-feed)。不要把第五版的回调成功或旧缓存显示当作第六版推荐恢复。
+- 此前该构建的格式、分析、339 项定向测试和 696 项完整测试通过。复核运行程序与 24 个打包文件，实测系统代理下从 403 进入登录表单。此轮未重新编译或重跑 Flutter 测试。未改代理、未清数据，未安装 Android、未合并、未发布。
+- 工作树保留登录页、桥接、双语文案、推荐缓存竞态、测试及文档的未提交改动。客户端仍固定 SDK 的 Git 依赖。继续同一窗口的同账号验证，按[实机门禁](../docs/release-gate.md)分别核对快照、首屏和退出后重启。用户不再要求复试 Google，#156 仅添加了 `help wanted`。
+
 ### 2026-12-19 DAKit 与 DAViewer 联合登录候选
 
 - 沿用 `codex/windows-login-recovery`。已将负责人要求写入 [D-0002](DECISIONS.md)、仓库入口、本机项目偏好和[联合开发与验收](../docs/architecture.md#联合开发与验收)。SDK 入口为 [DAKit #54](https://github.com/redtidev1918/DAKit/pull/54)，客户端为 [DAViewer #166](https://github.com/redtidev1918/DAViewer/pull/166)。应用锁文件和联合 CI 选择相同 SDK 提交。依赖覆盖仅限联测。

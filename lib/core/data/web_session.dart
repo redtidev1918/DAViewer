@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../auth/web_session_diagnostics.dart';
@@ -27,9 +29,11 @@ final class PersistedWebCookie {
         value: cookie.value,
         domain: cookie.domain,
         path: (cookie.path?.isNotEmpty ?? false) ? cookie.path! : '/',
-        expiresDate: cookie.expiresDate == null
-            ? null
-            : DateTime.fromMillisecondsSinceEpoch(cookie.expiresDate!),
+        expiresDate: _expiry(
+          cookie.expiresDate,
+          sessionOnly: cookie.isSessionOnly == true,
+          webView2: defaultTargetPlatform == TargetPlatform.windows,
+        ),
         isSecure: cookie.isSecure == true,
         isHttpOnly: cookie.isHttpOnly == true,
         isSessionOnly: cookie.isSessionOnly == true,
@@ -44,6 +48,25 @@ final class PersistedWebCookie {
   final bool isHttpOnly;
   final bool isSessionOnly;
 
+  // flutter_inappwebview_windows 0.6.0 reads CDP epoch seconds but its
+  // setCookie accepts milliseconds. Earlier Windows snapshots encoded those
+  // seconds as milliseconds. Limit recovery to local Windows data and the
+  // CDP sentinel or a ten-digit seconds value. Never extend a normal expiry.
+  static DateTime? _expiry(
+    int? value, {
+    required bool sessionOnly,
+    required bool webView2,
+  }) {
+    if (value == null) return null;
+    if (webView2) {
+      if (sessionOnly && value == -1) return null;
+      if (!sessionOnly && value >= 1000000000 && value < 10000000000) {
+        value *= Duration.millisecondsPerSecond;
+      }
+    }
+    return DateTime.fromMillisecondsSinceEpoch(value);
+  }
+
   Map<String, Object?> toJson() => <String, Object?>{
     'name': name,
     'value': value,
@@ -56,7 +79,10 @@ final class PersistedWebCookie {
     if (isSessionOnly) 'sessionOnly': true,
   };
 
-  static PersistedWebCookie? fromJson(Object? value) {
+  static PersistedWebCookie? fromJson(
+    Object? value, {
+    bool localWindowsSnapshot = false,
+  }) {
     if (value is! Map) return null;
     final name = value['name'];
     final cookieValue = value['value'];
@@ -67,6 +93,15 @@ final class PersistedWebCookie {
       // [toJson] stores UTC; keep the instant as-is so the serialized value
       // round-trips exactly regardless of the local timezone.
       expiresDate = DateTime.tryParse(rawExpiry);
+      if (localWindowsSnapshot &&
+          expiresDate != null &&
+          expiresDate.year <= 1970) {
+        expiresDate = _expiry(
+          expiresDate.millisecondsSinceEpoch,
+          sessionOnly: value['sessionOnly'] == true,
+          webView2: true,
+        )?.toUtc();
+      }
     }
     final rawPath = value['path'];
     return PersistedWebCookie(
@@ -85,11 +120,17 @@ final class PersistedWebCookie {
 /// Decodes a persisted `cookies` value into the structured list. The legacy
 /// name→value map format (which dropped metadata) is migrated into host-only
 /// cookies so an existing snapshot still restores after the upgrade.
-List<PersistedWebCookie> parsePersistedCookies(Object? value) {
+List<PersistedWebCookie> parsePersistedCookies(
+  Object? value, {
+  bool localWindowsSnapshot = false,
+}) {
   if (value is List) {
     final cookies = <PersistedWebCookie>[];
     for (final item in value) {
-      final cookie = PersistedWebCookie.fromJson(item);
+      final cookie = PersistedWebCookie.fromJson(
+        item,
+        localWindowsSnapshot: localWindowsSnapshot,
+      );
       if (cookie != null) cookies.add(cookie);
     }
     return cookies;
@@ -207,8 +248,17 @@ final class WebSession {
   }
 
   /// Serializes an already-read Cookie list without a second CookieStore read.
-  static String cookieHeaderFrom(List<PersistedWebCookie> cookies) =>
-      cookies.map((cookie) => '${cookie.name}=${cookie.value}').join('; ');
+  static String cookieHeaderFrom(List<PersistedWebCookie> cookies) {
+    // REG-031: WebView2's Network.getCookies can reorder the same records
+    // on successive reads. Keep all pairs and preserve relative order for
+    // duplicate names. Dart's List.sort alone does not guarantee stability.
+    final entries = cookies.indexed.toList()
+      ..sort((a, b) {
+        final byName = a.$2.name.compareTo(b.$2.name);
+        return byName != 0 ? byName : a.$1.compareTo(b.$1);
+      });
+    return entries.map((e) => '${e.$2.name}=${e.$2.value}').join('; ');
+  }
 
   /// The signed-in username carried by the `userinfo` cookie, or `''`.
   static String usernameFromCookies(List<PersistedWebCookie> cookies) {

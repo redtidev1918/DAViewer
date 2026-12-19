@@ -9,29 +9,23 @@ description: How to sign in, why the app sometimes asks you to sign in again, co
 
 ## How do I sign in?
 
-Tap **Login** in the top-right corner while signed out. On Windows and Android, the five-minute authorization period starts when you choose a method. On macOS, the sign-in page opens inside the app.
+Tap **Login** in the top-right corner. Sign in and authorize DAViewer on the official DeviantArt page inside the app. Keep the page open and complete any security checks. If Windows asks to open DA Viewer, choose **Open** to return to the original window.
 
-- **Use browser** (recommended) opens DeviantArt in your system browser. Keep the DAViewer login screen open. On Windows, choose **Open** when prompted to open DA Viewer. If asked which app to open, choose the DAViewer installation that started sign-in to return to the original window.
-- **Sign in within the app** opens DeviantArt inside DAViewer and can use an existing in-app website session.
+You have five minutes to authorize the app once the login screen opens. If the request expires, tap **Refresh** in the top-right corner to start a new one.
 
-You can switch between methods while authorization is pending. Switching keeps the original deadline. If authorization expires, tap **Refresh** to start a new request.
+After authorization, DAViewer opens the DeviantArt home page in the same window to check the web session needed for personalized recommendations. If prompted, tap **Verify session** and use the same account you just authorized. You can stay signed in to the app.
 
-Browser cookies stay in the browser. When you return, DAViewer opens the DeviantArt home page inside the app to check the website session needed for recommendations. If prompted, tap **Verify session** and sign in with the same account in the app.
+### What if Google sign-in returns 403?
 
-### What if Google sends me back to the login form?
-
-If you signed up with Google, choose Google again and complete any checks on the page. Google sign-in can still return 403. If you keep returning to the form, check whether you can [sign in directly on DeviantArt](https://www.deviantart.com/users/login) before restarting authorization from the app. See [DeviantArt's sign-in help](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in).
+If you signed up with Google, keep choosing Google on the DeviantArt page. Google sign-in can still return 403. Complete any checks on the page. If you keep returning to the login form, see [DeviantArt's sign-in help](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in).
 
 ## Why is the feed still empty after signing in?
 
-The "For You" feed needs a valid website session. Sometimes the app shows you as signed in while the feed's sign-in state has expired. Try in order:
+DAViewer checks app authorization and the web session separately. The DeviantArt home page can return 403 even after authorization succeeds. In that case the web session is still unverified. **For You** never substitutes public content for personalized recommendations.
 
-1. **Pull down to refresh** the feed once.
-2. Check your connection — make sure [deviantart.com](https://www.deviantart.com) opens on this device; if you need a proxy see [Networking and proxy](network.md).
-3. Open **Settings → Login status** and tap the check button in both cards ("Recommendations & browsing" and "Watching, favourites & notifications"), then follow the prompts.
-4. Still stuck? Sign in again: **Settings → Logout**, then **Login**.
-
-> Don't worry: signing in again **never deletes** your DeviantArt favourites or watches — they live in your account. Images already downloaded to this device are untouched too.
+1. Open **Settings → Login status** and check both **Recommendations & browsing** and **Watching, favourites & notifications**.
+2. If only the web session needs verification, follow the prompts in the app using the same account. If the page won't open, check [Networking and proxy](network.md).
+3. Once verification finishes, return to **For You** and pull down to refresh.
 
 ## What do the "session expired" notices mean?
 
@@ -53,7 +47,7 @@ A cookie is the website's "login ticket" — DAViewer uses it to act as you on D
 
 - **View/copy**: shows the current cookies as JSON; "Copy cookies (JSON)" copies them to the clipboard so you can back them up.
 - **Import**: tap "Import cookies". Three formats are accepted — JSON exported by this app, cookie arrays from browser extensions, or raw `name=value; name=value` header text.
-- If you're signed in, imported cookies must belong to the **same account**. DAViewer rejects anonymous cookies and mismatched accounts. You can dismiss the authorization prompt after import. To use the imported cookies for authorization, select **Sign in within the app**.
+- If you're signed in, imported cookies must belong to the **same account**. DAViewer rejects anonymous cookies and mismatched accounts. You can dismiss the authorization prompt after import. Official API features still require in-app authorization.
 
 ## Mature content
 

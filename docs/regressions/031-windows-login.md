@@ -7,7 +7,140 @@ WebView2 159.0.4402.55. Local baseline `67bffb5` has identical app and runner
 sources and dependency lockfile. Tests below isolate the mechanisms. A
 packaged, authenticated run on the affected machine remains outstanding.
 
+## Embedded session and personalized feed
+
+### Windows candidate 6 on 2026-12-19
+
+The x64 archive `DAViewer-0.7.4-win-login.6-x64.zip` has SHA-256
+`ae831f7aa7e2f0bbfbe1bae91967d73be4d207cb24eee051e6667c8009e678fd`.
+All 24 extracted files matched. The running app reported
+`402e7af-win031-r6-308629ca57b1`. The prefix identifies the base commit,
+and the suffix identifies the modified build inputs. The system proxy
+was enabled. All four activation cases below passed against these DLLs.
+
+On the first launch, the saved OAuth session from candidate 5 restored
+and the account loaded at 17:13:10 local time. There was no saved web
+snapshot. The cookie store reported anonymous. At 17:24:09 the initial
+recommendation request was queued and failed before a network attempt.
+No new HTTP status was observed for that request. No first page was
+accepted. This is a baseline without a website session. It cannot
+validate persistence or recovery of a newly established session.
+
+The visible WebView2 created its controller on both attempts, at 17:27:18
+and 17:27:24. Both attempts reached an HTTP 403 for the main-frame home
+document. The first closed via Done. On the second attempt the tester's
+screenshot and the accessibility tree showed the homepage-specific 403
+notice and **Verify session**. Selecting it at 17:28:00 opened the official
+Log In form in the existing controller. The observer reported an anonymous
+page with CSRF present at 17:28:02. No second OAuth grant was started.
+This verifies the manual navigation out of the CloudFront error page.
+It does not verify an authenticated session.
+
+At 17:38:15 the main document navigated back to the homepage. Done at
+17:38:17 closed it before a load stop or a verified identity was recorded.
+At 17:40:00 the local check had no saved snapshot. Opening the same page
+again required no credentials. At 17:40:30 the observer verified the same
+account as OAuth, persisted six cookies and closed via `login_completed`.
+The login history showed a successful save.
+
+The initial RFY request at 17:43:06 and one manual retry at 17:43:52 each
+returned 24 works. Both were discarded with `credentials_changed`. The
+generic-fallback signal differed across these two failures. At 17:45:30
+the restore check found no missing cookies. The server then reported a
+signed-in identity (HTTP 200), but the app discarded that observation as
+`credentials-superseded`. The recommendation tab showed an error. The
+owner required a working feed before the restart check, so candidate 6
+was not restarted. No raw cookies, usernames or OAuth responses are retained
+in this record.
+
+### Windows candidate 7
+
+On 2026-12-19 an offline WebView2 159.0.4402.55 probe used a fresh profile
+and six synthetic cookies on `sample.invalid`. It called CDP
+`Network.getCookies` 25 times as flutter_inappwebview_windows 0.6.0 does.
+The records were identical after sorting, but there were eight orders and
+20 changes of order in 24 consecutive comparisons. This alone reproduces
+the two failures above. The sixth candidate did not log enough to exclude
+a simultaneous value change. Both the verifier and the feed now use the
+same stable serialization. Different names sort consistently, while entries
+with the same name retain their order. Real changes are still rejected
+unless verified. See [RFC 6265 section 4.2.2](https://www.rfc-editor.org/rfc/rfc6265#section-4.2.2).
+
+A second offline profile returned `expires=1797760068` for a synthetic
+cookie set to expire in one day and `expires=-1` for a session cookie.
+These are [CDP expiry semantics](https://github.com/ChromeDevTools/devtools-protocol/blob/master/pdl/domains/Network.pdl#L560-L572).
+The plugin passes epoch seconds through on read but divides milliseconds
+by 1000 on write. Candidate 7 corrects the read and recognizes the old
+Windows date encoding in local snapshots. Imported data and other platforms
+do not use the snapshot correction. Expired cookies remain ineligible for
+restore, and the OAuth owner check still gates injection.
+
+The Windows login test reproduced Done closing the homepage before loading
+finished. Done now waits for the existing observer on the official homepage.
+The user can leave explicitly. The test checks Done both before load stop
+and during a pending identity read, followed by one automatic close, cookie
+storage and one personalized request.
+
+#### Windows x64 verification on 2026-12-19
+
+The extracted `DAViewer-0.7.4-win-login.7-x64.zip` matched all 24 files.
+The archive SHA-256 was
+`843ec37edd327424b0c09d6b5154507fca9a1fa80d579872a9503ce90294c052`.
+The binary reported `402e7af-win031-r7-8f3fbf9962d8`. The fingerprint
+matched the modified app inputs and the build directory. The SDK was
+the same `5bf4aab` as candidate 5. The system proxy remained enabled.
+Local formatting, analysis, 348 focused tests and 705 full tests passed
+with the manifest version 0.7.4.
+
+| Local time | Observation |
+| --- | --- |
+| 17:51:57–17:52:00 | A fresh candidate directory restored the existing OAuth account and six saved cookies. The server reported signed in (200), the verifier reported healthy and the account owners matched. The first live recommendation request was accepted with 24 items and no degradation. The recommendation tab exposed eight artwork images in the window's accessibility tree. |
+| 17:56:59–17:57:01 | The follow-up check found all six cookies present. The server confirmed sign-in again and the snapshot was saved. |
+| 18:00:28–18:00:30 | After the previous process had exited, a new process restored the account and six cookies. The verifier again reported the same signed-in identity and a healthy session. A new network request returned 24 items. It passed validation, reached the first page and was cached. No login page or new grant was needed. |
+
+Evidence comes from the two build-specific application logs and the API
+and web login histories in the Windows application data directory. Only
+counts, times and verification outcomes are recorded here. The cursor
+signal changed from `genericFallback=true` to `false`. Both requests
+were accepted with `degraded=false` and `personalization=unknown`.
+This verifies authenticated recommendation delivery. The server's ranking
+is not observable from that signal (see [authentication](../authentication.md)).
+The second window was not inspected after restart. Scrolling, a new grant
+and clicking Done during verification were not replayed on candidate 7.
+The native grant, cookie save and restart were exercised across candidates
+5, 6 and 7 respectively. The original reporter's machine remains unverified.
+
+### Implementation and regression tests
+
+Candidate 6 keeps authorization and website verification inside the same
+embedded profile. A missing login route cancels the grant. Native returns
+still share the embedded transaction's single-use callback. The SDK pin is
+unchanged from candidate 5. A 403 from the current main-frame homepage
+ends the spinner and offers an explicit visit to `/users/login` using the
+same profile and OAuth account. The app never automatically retries that
+403. A different document, a subresource or a stale controller cannot
+declare this failure. See the [device gate](../release-gate.md).
+
+The first live feed request and the disk preview run concurrently. Two
+tests in `artwork_feed_controller_test.dart` failed before the fix. A late
+preview erased a failed verification, so becoming healthy did not trigger
+`session_recovered`. It could also replace a successful empty response.
+The controller now preserves the failure on the preview and treats a
+successful empty response as final. A control with the preview arriving
+first and both original failures now pass. The recovery cases each issue
+one live retry. This is an application ordering issue. It requires no
+change to DAKit's response parsing.
+
+One full local test run saw a missing account in the renderer case after
+token persistence. The widget test polled inside a real-time callback
+while the widget continuations were paused. It now listens for the account
+result while driving both queues, still requiring one exchange and the
+expected account. Production timeouts are unchanged.
+
 ## Browser-first candidate
+
+This experiment was retired after the authentication and feed results
+below. Its browser chooser and launcher tests apply to candidate 5 only.
 
 On 2026-12-19 the owner identified the stalled control as **Log In** on
 the embedded DeviantArt page in Windows candidate 3. At 16:17:27 local
@@ -42,8 +175,25 @@ The Windows x64 local candidate uses diagnostic revision
 ZIP SHA-256 `ccb93a57fd86cc0ba0d1a7205d140b2a863c153dbc3b88e55214c5132fbb4294`.
 All 24 extracted files matched. The system proxy was enabled. At 16:44:30
 the login route opened with the protocol registered to this binary and no
-automatic grant. Real provider acceptance, return to the original window,
-cookie persistence, personalized content and relaunch remain unverified.
+automatic grant. The first attempt stayed on the website and timed out at
+16:50. The tester reported a stalled form with Google and independently
+with a password account. No callback was observed on that attempt.
+
+At 16:51:09 a new grant started. The original process observed one native
+redirect at 16:51:11, validated it once, saved the OAuth session and loaded
+the account by 16:51:12. This verifies the return step on this machine.
+The new WebView2 profile loaded `/` and reported a main-frame HTTP 403 at
+16:51:13. The displayed CloudFront error said the request was blocked.
+The observer timed out. The tester closed the login view with Done at
+16:51:35. Web history showed no saved snapshot and the first personalized
+request failed. An OAuth success alone did not pass the device gate.
+
+On the same network, anonymous requests through the configured proxy and
+two isolated WebView2 profiles (default and project user agents) received
+403 on `/` and 200 on `/users/login`. Chrome with existing site state could
+display the homepage. This does not isolate egress, proxy rules, stored
+website state or a server policy. It does not establish the cause of the
+Android social sign-in 403. No cookies were copied between profiles.
 
 ## Local candidate run
 
@@ -184,8 +334,8 @@ child close before the host exited with code zero.
 
 ## Browser fallback and logout
 
-The login banner offers a manual browser handoff on Windows and Android
-while there is a live authorization request. Reuse the original request and
+Earlier candidates offered a manual browser handoff on Windows and Android
+while there was a live authorization request. They reused the original request and
 the existing PKCE listener. A browser handoff may return authorization before
 the launcher Future completes. The Windows regression sends a duplicate
 embedded callback after native delivery. It expects one exchange, one
@@ -339,7 +489,8 @@ so the probe establishes transport behavior only.
   Complete a real authorization in the original window. Check one accepted
   callback, one successful exchange, matching account and Web identity,
   saved cookies, one personalized feed and retained identity on restart.
-  Verify external fallback separately with a current transaction.
+  If Windows offers to open DA Viewer, verify native forwarding with a
+  current transaction in the same window.
 - A synthetic mismatched state may confirm transport only. It must never
   exchange a code or navigate home. Do not capture callback URLs, authorization
   codes, state, tokens or Cookie values in diagnostic exports.

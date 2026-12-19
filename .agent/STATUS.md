@@ -15,9 +15,9 @@
 
 ## 当前工作
 
-- Windows 和 Android 未登录时优先提供系统浏览器授权。内嵌登录仍可选。回调、超时刷新、冷启动恢复与网页会话交接已通过模拟测试。真实 Google 登录回退及原窗口接收有效授权仍待验，见 [T-018 / T-019](TASKS.md) 和 [REG-031](../docs/regressions/031-windows-login.md)。
+- Windows 第七版已验证同账号网页会话、推荐首屏及重启后的新请求。回调和保存分阶段验证，报告人环境待复测。见 [T-018 / T-019](TASKS.md) 和 [REG-031](../docs/regressions/031-windows-login.md#windows-candidate-7)。
 - 搜索历史与标签记录 0.7.2 发布跟进仍见 [T-015](TASKS.md)；本次未核验其当前 CI/Release 状态。
-- Android 独立候选增加系统浏览器授权和网页补验，当前未连接设备。见 [T-016](TASKS.md)、[REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
+- Android 已连接独立候选测试设备。普通账号与 Google 登录分别验收，见 [T-016](TASKS.md)、[REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
 
 ## 更新纪律
 

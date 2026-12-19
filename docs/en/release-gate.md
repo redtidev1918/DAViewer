@@ -24,6 +24,7 @@ Passing automated tests does not replace device verification. For tests, evidenc
 | --- | --- |
 | Sign-in and recovery | First sign-in, reopen after cancel, cold start, sign-out; an expired callback must not restore an old identity |
 | Recommendations | Scroll at least two pages continuously, load more at the bottom, pull-to-refresh; repeated requests stay bounded |
+| Personalized recommendations after sign-in | Verify matching OAuth and web identities, persisted cookies, an accepted first personalized request and visible results. Fully quit and relaunch to verify session and feed recovery. OAuth alone or public content cannot pass this gate. |
 | Web session | Signed-in, explicitly anonymous, challenge, and network-unavailable states verified separately; a failure must not clear valid OAuth |
 | WebView | Page rebuilds and challenge prompts cause no controller rebuild or auto-reload loop |
 | Notices | Dismissible; never covers the last row, bottom navigation, or the refresh gesture |

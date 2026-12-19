@@ -17,10 +17,10 @@
 | T-013 | 搜索修复 0.7.1 发布与核验 | DONE | PR #153 与正式发布运行成功；三平台资产、digest、元数据及中英文线上下载页已核验，见 [REG-028](../docs/regressions/028-global-user-lookup.md)。 |
 | T-014 | 搜索历史扩容与列表交互优化 | DONE | 本地 Code Verified；658 测试、旧代码 9 项失败与原生渲染证据见 [REG-029](../docs/regressions/029-search-history-list.md)。用户已恢复发布授权，交付跟进见 T-015。 |
 | T-015 | 搜索历史与标签记录 0.7.2 发布 | IN_PROGRESS | 用户已恢复发版部署授权；按 notes-first 跟进 PR、CI、正式资产与线上下载页。 |
-| T-016 | Android 第三方登录白屏与 OAuth/Web Session 衔接回归 | IN_PROGRESS | [#156](https://github.com/redtidev1918/DAViewer/issues/156) 浏览器直达、回调与同账号网页补验已有 DAKit 联测，待真机确认 403、推荐和重启。见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。 |
+| T-016 | Android 第三方登录白屏与 OAuth/Web Session 衔接回归 | IN_PROGRESS | [#156](https://github.com/redtidev1918/DAViewer/issues/156) 保留 Google 登录可能返回 403 的提示。普通账号不能替代 Google 真机验收，另验同账号推荐和重启。见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。 |
 | T-017 | App 更新说明优先读取 main 上的对应版本 | DONE | PR #162 已合并并随 0.7.4 发布。验证证据见 [HANDOFF](HANDOFF.md)。 |
 | T-018 | Windows 系统代理下打开登录页 | IN_PROGRESS | [#164](https://github.com/redtidev1918/DAViewer/issues/164) 本机候选包已在系统代理开启时显示官方表单，待报告人环境确认。见 [REG-031](../docs/regressions/031-windows-login.md#local-candidate-run)。 |
-| T-019 | Windows 授权结果返回原窗口 | IN_PROGRESS | [#165](https://github.com/redtidev1918/DAViewer/issues/165) 已复现并修正旧事务抢占、过期页重载及冷回调恢复标记问题。两仓回归通过，仍需有效的 DeviantArt 授权验证原窗口、会话和重启恢复。见 [REG-031](../docs/regressions/031-windows-login.md#browser-first-candidate)。 |
+| T-019 | Windows 授权结果返回原窗口 | IN_PROGRESS | [#165](https://github.com/redtidev1918/DAViewer/issues/165) 已分段核验原窗口回调、同账号 Cookie、推荐首屏与重启后的新请求。原报告环境及重启后的画面待复核。见 [REG-031](../docs/regressions/031-windows-login.md#embedded-session-and-personalized-feed)。 |
 
 ## 更新规则
 

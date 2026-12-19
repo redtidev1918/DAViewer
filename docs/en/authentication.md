@@ -8,8 +8,8 @@ description: Implementation contracts for authentication and session recovery in
 **Language / 语言:** [中文](/authentication.md) · English
 
 DAViewer identifies the user through the official DeviantArt OAuth session.
-DeviantArt and the selected provider handle credentials and security checks on
-their own pages. DAViewer never receives or stores passwords in either flow.
+DeviantArt and the selected provider handle credentials and security checks
+on their own pages in the embedded WebView. DAViewer never receives or stores passwords.
 
 ## User guide
 
@@ -29,21 +29,11 @@ Existing status names remain compatible: healthy=verified, unverified/unavailabl
 
 ## One-entry sign-in contract
 
-Signed-out users on Windows and Android see **Use browser** as the primary
-action and **Sign in within the app** as the alternative. DAKit starts the
-OAuth/PKCE transaction and its five-minute callback timer only after the user
-chooses a method. macOS opens the embedded sign-in page directly.
-
-- **Use browser** calls DAKit's `SystemUriLauncher`, which uses `url_launcher`
-  to open only the current DeviantArt authorization URL in the system browser.
-  Popup and intermediate page URLs stay private to their WebView. The login
-  screen retains ownership as `app_links` delivers `dakit://oauth/callback`
-  to the app. When the user stays with this method, DAViewer creates the
-  sign-in WebView only after DAKit exchanges the code. It then loads the
-  DeviantArt home page to verify the web session.
-- **Sign in within the app** loads the authorization URL in the sign-in WebView.
-  An accepted success callback triggers one home navigation and starts a fresh
-  bounded observation period.
+When a signed-out user opens the login screen, DAKit starts the OAuth/PKCE
+transaction and its five-minute callback timer. DAViewer opens the DeviantArt
+authorization URL in the embedded WebView. An accepted success callback
+triggers one navigation to the home page in the same WebView and starts a
+fresh bounded observation period.
 
 Native and embedded callbacks must match the active `state`. Only one can claim
 the transaction. Embedded delivery also requires the owning WebView. A native
@@ -55,9 +45,9 @@ login screen early.
 Windows registers `dakit` in the shared WebView2 environment and receives
 top-level redirects through `NavigationStarting` via `onLoadStart`. A 302 can
 skip the plugin's Fetch interception. The callback has no document response,
-keeping the authorization code out of navigation history. System browser
-authorization uses the Windows protocol handler and `app_links`. After
-acknowledgement the original window restores itself asynchronously.
+keeping the authorization code out of navigation history. If Windows activates
+the app through its protocol handler, `app_links` delivers `dakit://oauth/callback`
+to the original window. After acknowledgement the window restores itself asynchronously.
 `native redirect observed` records delivery to Dart. Only `callback received`
 records acceptance by the active transaction.
 
@@ -69,11 +59,10 @@ to another directory does not inherit the previous folder's browser profile
 or the user's regular browser session. Verify Google identity, DeviantArt
 authorization and the web session separately. See [REG-031](../regressions/031-windows-login.md).
 
-Switching methods while authorization is pending keeps the original URL,
-PKCE transaction and deadline. Refresh after expiry starts a new transaction
-without replaying the expired request. The system browser has its own cookies.
-If prompted to **Verify session**, users can verify the same account in the app
-without starting another OAuth transaction.
+Refresh after authorization expires starts a new PKCE transaction without
+replaying the expired request. If OAuth is valid but the web session still
+needs verification, **Verify session** opens the login page in the same WebView
+to verify the same account while preserving the existing authorization.
 
 Account loading prompts a fresh sample of the current document. The login page
 closes automatically after a matching Web identity, CSRF and saved Cookie
@@ -91,10 +80,9 @@ RFY uses the public SDK fetcher with the owner's `CancelToken` and
 
 DeviantArt provides sign-in, registration, password recovery and the available
 providers. Accounts created with Google should continue using Google. Sign-in
-may still return 403. Embedded sign-in retains the Android WebView User-Agent
-on Android and uses a desktop User-Agent on desktop platforms. DAViewer never
-simulates provider clicks or copies system browser cookies. Users complete
-account selection and human verification on the provider's page.
+may still return 403. DAViewer never simulates provider clicks or copies
+system browser cookies. Users complete account selection and human verification
+on the provider's page.
 
 ## Session roles
 
@@ -209,8 +197,7 @@ Every login entry point (Home, Settings, Daily, Watched, Favourites,
 Notifications) enters the same `AuthController` transaction:
 
 1. When starting a new authorization, `AuthController.retryLogin` cancels any
-   stale OAuth transaction before starting a new PKCE flow. Switching methods
-   reuses the current unexpired transaction.
+   stale OAuth transaction before starting a new PKCE flow.
 2. After the OAuth callback/token write, the global state converges to
    `signedIn` only once the account profile has loaded.
 3. The web Cookie is server-verified against the DeviantArt home page; the
@@ -299,9 +286,8 @@ Import accepts exported JSON, a browser-extension cookie array (non-DeviantArt d
 After verification, DAViewer saves the snapshot, updates the web-session state
 and refreshes CSRF. A web-only import supports website adapters and the
 personalized feed. Official API features still require OAuth/PKCE. Users can
-dismiss the authorization prompt after import. To reuse imported cookies on
-Windows and Android, select **Sign in within the app**. The system browser
-uses its own cookies.
+dismiss the authorization prompt after import. The embedded WebView can reuse
+the verified cookies during subsequent authorization.
 
 `mature_content: true` is only a request flag; DeviantArt account browsing preferences remain authoritative, and Settings links directly to them — the app does not bypass account restrictions (user-facing notes in the Help Center [FAQ](help/faq.md)).
 
