@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.5](https://github.com/redtidev1918/DAViewer/compare/v0.7.4...v0.7.5) (2026-12-19)
+
+
+### Bug Fixes
+
+* **auth:** 修复 Windows 代理下登录白屏、授权回传与首页推荐恢复 ([#166](https://github.com/redtidev1918/DAViewer/issues/166)) ([0e45b78](https://github.com/redtidev1918/DAViewer/commit/0e45b78c6ce0ddfd728c0a34149f1513486be647))
+
 ## [0.7.4](https://github.com/redtidev1918/DAViewer/compare/v0.7.3...v0.7.4) (2026-12-10)
 
 
