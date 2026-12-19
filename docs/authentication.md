@@ -34,6 +34,22 @@ WebView 和原生回调交给同一个 PKCE 事务消费；网页显示首页本
 冷启动原生回调必须匹配安全存储中的待完成事务。当前内嵌授权收到成功回调后触发一次首页导航并
 重新开始有界观察；DAKit 负责最终 PKCE 校验和换取 token。
 
+Windows 在共享 WebView2 环境注册 `dakit`，通过顶层 `NavigationStarting` 对应的
+`onLoadStart` 接收回调。302 跳转可能跳过插件的 Fetch 拦截。回调没有网页响应，
+不会将授权码写进导航历史。外部浏览器回退仍走 Windows 协议注册和 `app_links`。
+收到窗口应答后，由原窗口异步恢复前台。日志中 `native redirect observed` 表示
+原生事件到达 Dart，`callback received` 表示当前授权事务已接收回调。
+
+Windows 登录页为官方页面上由用户操作触发的授权弹窗绑定原生窗口 ID，保留发起页。
+登录、弹窗与后台验证都显式拒绝网页设备权限，避免插件读取空响应。当前 ZIP 版使用
+WebView2 的默认数据目录。换目录运行时，内嵌浏览器不会自动继承旧目录或日常浏览器
+的登录状态。Google 身份验证、DeviantArt 授权与网页会话分别验收，见 [REG-031](regressions/031-windows-login.md)。
+
+Android 和 Windows 用户可主动在系统浏览器继续同一笔授权。入口只打开 DAKit 为当前事务生成的
+DeviantArt 授权地址，不转发第三方弹窗或动态页面地址。登录页保留回调所有权，原生
+和内嵌路径共用一次消费权。系统浏览器的 Cookie 独立，授权后可在应用内单独验证同账号
+网页会话。这一步不新建 OAuth 事务。当前证据见 [REG-030](regressions/030-android-social-login-web-session-handoff.md)。
+
 账号加载完成会重新读取当前文档。自动关闭登录页需要同账号的 Web 身份、CSRF 和
 已保存的 Cookie 快照。同步状态显示在 WebView 上方，观察到期后提示推荐会话尚未确认。
 账号和 Cookie 保留；刷新可启动新的有界观察窗口。

@@ -7,6 +7,48 @@
 
 **Related report:** [Issue #156](https://github.com/redtidev1918/DAViewer/issues/156)
 
+## Android browser recovery candidate, 2026-12-19
+
+**Partial.** The original report shows provider redirects ending in a cancelled
+transaction. The later 403 evidence comes from the separate 2026-12-10
+device run below. A shared cause has not been established.
+
+Android now offers browser authorization during a live embedded transaction,
+including while a popup stalls. A specific notice requires an HTTP 403 on the
+observed HTTPS DeviantArt social sign-in subresource in its official opener.
+Other challenges retain normal handling. Handoff reuses the original DAKit
+request and PKCE listener. A failed launch can be retried. Neither a duplicate
+tap nor the completion of a replaced launch can take the next transaction.
+Browser cookies stay separate. The user can complete website verification
+in the app for the same account, including through a user-initiated popup.
+
+The Android widget regression failed on the old UI. The new host tests cover
+the observed rejection, retry, native return, one exchange, one home load,
+web-only login and same-account Cookie persistence before the first feed.
+They use synthetic endpoint results. No live provider acceptance is inferred.
+
+The isolated ARM64 debug build `reg030-074-browser1` uses `app.daviewer.reg030`,
+0.7.4+243, base `67bffb5` plus working changes. APK SHA-256
+`71ae75ed351c8257f64652f7d8a72e7f9fa020580414781872ae3ca714879779`.
+Signature matched the earlier debug candidate. DEX inspection found the
+generated registrant with 13 plugins. No Android device was connected.
+
+The updated `reg030-074-browser3` ARM64 debug APK uses the same independent
+ID and signing certificate. SHA-256
+`15f4312effe8d5d6e6ea0618a54c6f6fe746c264487db51f381ac00670b74e3e`.
+All 137 Dart source files matched the final worktree. The compiled app
+contains the browser action and guidance to use the original sign-up method.
+The manifest receives `dakit://oauth/callback` on the exported singleTop
+activity. The launcher uses VIEW and the registrant contains 13 plugins.
+No connected Android device was available for a live return.
+
+Retest with the same Google account. Select the candidate if Android offers
+multiple protocol handlers. Verify one accepted return and retained OAuth,
+then separately verify website identity, persisted cookies, personalized feed
+and force-stop recovery. If the provider still rejects sign-in, record the
+stage and status only. Android Verified and Original Incident Verified remain
+pending.
+
 ## Summary
 
 Two related but distinct symptoms are now recorded:

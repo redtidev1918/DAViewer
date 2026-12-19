@@ -12,7 +12,8 @@ The app proxy controls app traffic. External browsers use their own network conf
 - **App traffic**: OAuth token exchange, API, images, video, downloads, and
   the sign-in WebView, and hidden website adapters (see platform coverage below).
 - **System-browser traffic**: open-on-web links, mature-content preferences,
-  and OAuth fallback when no WebView listener is registered. Normal sign-in
+  Android's **Use browser** action, and OAuth fallback when no WebView
+  listener is registered. Normal sign-in
   takes place in the embedded WebView.
 
 The app can configure its own route but cannot silently reconfigure an external
@@ -52,13 +53,16 @@ Diagnostics.
 | Platform | App API / media / downloads | Hidden public browser adapter | Sign-in WebView |
 | --- | --- | --- | --- |
 | Android | system/VPN or dynamic App proxy | process-wide WebView override | same process-wide WebView override |
-| Windows | dynamic App proxy | shared WebView2 `--proxy-server` | same shared WebView2 `--proxy-server` |
+| Windows | dynamic App proxy | shared WebView2 environment | same WebView2 environment |
 | macOS 14+ | dynamic App proxy | `WKWebsiteDataStore.proxyConfigurations` | same `WKWebsiteDataStore.proxyConfigurations` |
 | macOS 12/13 | dynamic App proxy | OS system proxy only | OS system proxy only |
 | Linux | not a current build target (no `linux/` platform directory; CI builds Android/macOS/Windows only) | — | — |
 
-Windows hidden WebViews and cookie reads share one WebView2 environment. This
-gives sign-in and website adapters the same cookies and proxy configuration.
+On Windows, sign-in, hidden WebViews and cookie access share one WebView2
+environment. WebView2 follows Windows proxy settings. Only manual, environment
+variable and build-time overrides add `--proxy-server`. Sign-in waits for
+environment creation and offers Refresh on failure. All controllers sharing
+the data directory need consistent options and scheme registrations.
 
 ## Startup connectivity status
 

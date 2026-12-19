@@ -2,6 +2,46 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-19 Windows 退出与授权回传、Android 浏览器授权同步
+
+- 在 `codex/windows-login-recovery` 原工作树继续。处理 Windows 原生权限空响应与退出崩溃，保留授权弹窗，补上 Windows 和 Android 的浏览器授权提示，以及 Windows 登出后环境创建失败的回归。见 [REG-031](../docs/regressions/031-windows-login.md) 和 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
+- 本地 **Code Verified**。最终源码格式和 analyze 通过，完整测试 677 项通过。Windows 系统代理下显示登录表单，模拟授权双进程集成与隔离退出通过。真实用户的内嵌与 Chrome Google 验证均未完成 DeviantArt 授权。未验证真实回调、Cookie 落盘、个性化推荐或会话重启。ADB 未发现设备，Android 未安装。未修改代理设置，未提交转储或凭据。
+- 提交范围包括现有登录改动、Windows runner 与构建补丁、测试、双语文档、回归记录、0.7.5 说明和此前保留的 0.7.4 记录。Windows 第四版和 Android browser3 位于下载目录下的 `DAViewer-Login-Test-20261219`。远程检查以 PR 为准，未发布。后续以能够完成 DeviantArt 授权的账号验收 T-019，保留 #156 开放。
+
+### 2026-12-19 Windows 候选版登录日志复核
+
+- 复核唯一匹配候选版本的运行日志、网页验证历史和同进程转储元数据。真实登录未进入授权回调，随后发生原生崩溃。时间线和证据边界见 [REG-031](../docs/regressions/031-windows-login.md#google-sign-in-attempt-on-the-candidate)。未读取凭据或 Cookie 值。转储仅保留在本机。
+- 本轮只更新 REG-031、STATUS、TASKS 与交接记录，保留此前未提交的候选代码、测试、文档。未重启应用、重登、重建客户端、重跑 Flutter 测试或发布。下一步确认用户是否主动关闭窗口，再分开排查 Google 回跳与插件销毁。
+
+### 2026-12-19 Windows 与 Android 本地候选包
+
+- 用户已允许候选打包，明确不发正式版。两份产物和 SHA256SUMS.txt 位于本机下载目录的 `DAViewer-Login-Test-20261219`。Windows 使用先冻结的源码，Android 使用后来包含浏览器授权入口的工作树，两者不可互代验收。详见 [REG-031](../docs/regressions/031-windows-login.md#local-candidate-run) 和 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
+- Windows 已解压并启动，当前用户的 dakit 处理程序已指向该候选。系统代理开启，登录页已渲染。第二进程使用合成回调验证投递和拒绝，未代用户登录。下一步在用户完成授权后只核对脱敏阶段、交换次数、同账号 Web Session、首条个性化请求与重启恢复。此轮未测真实授权、未改变代理设置。
+- Android 已构建独立调试 APK，ADB 无设备，未安装。先试浏览器授权，选择 REG-030 接收回调，必要时在应用内点「验证网页会话」。网页 Cookie 不跨浏览器复制，403 是否还会出现需真机确认。
+- 最终源码 **Code Verified**。251 个文件格式检查无差异，Flutter analyze 无问题，Android 相关定向 41 项及全量 672 项通过，文档构建和 git diff --check 通过。未运行远程 CI、未合并、未推送、未发布、未改动 Issue 或标签。分支 `codex/windows-login-recovery` 保留源码、runner、测试、中英文文档、回归记录和 .agent 未提交变更，含此前发布记录。
+
+### 2026-12-19 Windows 登录修复候选
+
+- `codex/windows-login-recovery` 基于 `67bffb5`。保留原有 0.7.4 发布记录和前次排查记录。登录、隐藏刷新、Cookie 操作共用 WebView2 环境。Windows 内嵌授权从顶层导航接收回调，系统回退由原窗口异步激活。复现、修复边界和验收清单见 [REG-031](../docs/regressions/031-windows-login.md)。
+- 本地 **Code Verified**。Flutter 3.47.1，Dart 格式检查 250 文件无差异，`flutter analyze --no-pub` 无问题，版本参数 0.7.4，定向 82 项、完整 670 项通过。Windows 测试宿主仍打印既有的 Dart isolate 回调诊断，未导致用例失败。MSVC 对 main、win32_window、flutter_window 编译单元的 /W4 /WX 检查通过。原版 app_links DLL 双进程测试覆盖冷启动、成功后慢恢复、拒绝和超时，四项通过。文档站构建成功，仍有大分块提示。
+- **Partial**。按用户要求未重打包，未安装、未用真实账户授权、未复测保留会话，未运行远程 CI 或发布。未修改 GitHub Issue、标签或正式版数据。应用源码、Windows runner、测试、中英文文档、回归记录及 .agent 记录均在本地未提交。完整安装包与受影响机器上的表现仍待确认，运行中切换手动代理也未做实机验证。
+- 下一步按 T-018、T-019 分开验收。用户允许生成候选包后，先检查系统代理开启时登录表单能交互，再用真实事务检查原窗口完成授权、持久化与重启恢复。不得采集回调 URL、验证码、授权码、State、令牌或 Cookie 值。
+
+### Windows 0.7.4
+
+两份报告对应 Windows 11 x64、WebView2 159.0.4402.55、DAViewer 0.7.4+243（`829b9fc`）。本地 `67bffb5` 的 lib、windows、pubspec.lock 与发布提交一致。本轮仅核对报告和源码，未构建、安装、运行实机登录或执行测试。工作区原有 0.7.4 发布记录，本轮补充 TASKS 和 HANDOFF，均未提交。
+
+- **T-018 · Partial**。[报告](https://github.com/redtidev1918/DAViewer/issues/164) 的开关对照把失败定位在控制器创建阶段。启动时 AppRuntime 准备 WebView2 环境，WebViewProxyManager 在系统代理开启时也加上代理参数。隐藏刷新和 Cookie 管理使用此环境，登录页的 InAppWebView 未传环境。Windows 插件 0.6.0 缺少环境 ID 时再次以默认选项创建环境。两条路径都用默认数据目录。共享浏览器进程选项不一致可触发 ERROR_INVALID_STATE，报告中的通用异常未携带 HRESULT。[Microsoft 文档](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/webview2-idl)
+  - 下一步先用原包对比开关两组的 WebView2 进程参数、数据目录及环境与控制器创建的 HRESULT。通过条件是系统代理开启时原窗口实际呈现可交互的登录页。
+- **T-019 · Partial**。[报告](https://github.com/redtidev1918/DAViewer/issues/165) 中外部协议确认后未完成授权。插件通过 Fetch.requestPaused 的 Document 请求触发导航策略。app_links 7.2.2 用窗口类与可执行文件路径匹配，用 5 秒 SendMessageTimeout 发送 WM_COPYDATA，成功后操作窗口，失败可继续启动第二实例。WebViewOAuthBridge 仅在代际和 State 匹配后记录接收。假 State 缺少接收日志无法定位丢失点。
+  - 下一步在可打开页面的同一配置下，观察第二进程等待栈、原窗口 WM_COPYDATA 应答及 Dart 过滤前事件，记录阶段和布尔结果。假回调只验证传输及拒绝。真实当前事务须在原窗口完成一次交换，二次激活正常退出。勿采集 URI、授权码、State 或凭据。
+
+### 2026-12-11 DAViewer 0.7.4 发布
+
+- 更新说明修复已合并。版本 PR 的 macOS 发布预演首次取消，单项重跑通过后，版本 PR 全绿并合并。已发布源为 `829b9fcd6790192650719be7b0f31eb1386cdc5f`，沿用已发布的 DAKit API 1.2.0、Core 2.0.0、Flutter 1.1.0、Web 0.3.1。[修复 PR](https://github.com/redtidev1918/DAViewer/pull/162) · [版本 PR](https://github.com/redtidev1918/DAViewer/pull/163)
+- **Release Verified**。GitHub 发布三平台安装包的 SHA-256 与 `SHA256SUMS`、`RELEASE-METADATA.json` 一致。中英文线上下载页均显示 v0.7.4 并指向三个正确资产。已核对 `v0.7.3` 标签对象未变，Issue #156 仍开放。未安装正式包或执行真机 Google 登录。[发布运行](https://github.com/redtidev1918/DAViewer/actions/runs/48690376070) · [0.7.4 发布](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.4)
+- 当前工作区未提交内容为 STATUS、TASKS 和本交接的发布记录。应用修复和发布说明均已在 main。
+
 ### 2026-12-10 App 更新说明兜底优先读取 main
 
 - `codex/update-notes-main-fallback` 的未提交改动涉及更新检查源码、定向测试、TASKS 和本交接。GitHub API 无可用正文时，先读取 main 上与已发布版本匹配的文件，缺失时继续读取标签快照和历史汇总。线上样本确认 0.7.3 的 main 正文已更新，标签快照仍含旧文案。

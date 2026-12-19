@@ -2,8 +2,8 @@
 
 > 当前工程状态的摘要快照，每次重要任务结束或发布后更新。任务进度的权威是 [TASKS.md](TASKS.md)；CI、Release、PR 的平台事实以 GitHub 为准，本文件不复制它们。
 
-- 更新时间：2026-12-10（0.7.3 发布核验）
-- 当前版本：`0.7.3`。发布证据与 Android 验收范围见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md#073-release-verification)。
+- 更新时间：2026-12-19（Windows 与 Android 登录候选）
+- 当前版本：`0.7.4`。更新说明修复及发布核验见 [HANDOFF](HANDOFF.md)。
 - 开发阶段：常规开发；Android 第三方登录与 Web Session 衔接存在新的实机回归调查，见 [T-016](TASKS.md) 与 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
 - 依赖：DAKit 已发布版本与既有 SDK 联合验证基线沿用历史记录；本次未检查依赖升级。
 
@@ -15,8 +15,9 @@
 
 ## 当前工作
 
+- Windows 系统代理下登录表单已显示，Google 弹窗关闭后仍停在表单。权限请求和退出阶段的两次崩溃已分别定位，退出修复通过隔离窗口复测。浏览器授权和会话验收见 [T-018 / T-019](TASKS.md) 和 [REG-031](../docs/regressions/031-windows-login.md)。
 - 搜索历史与标签记录 0.7.2 发布跟进仍见 [T-015](TASKS.md)；本次未核验其当前 CI/Release 状态。
-- Android 登录修复及验收见 [T-016](TASKS.md)、[REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
+- Android 独立候选增加系统浏览器授权和网页补验，当前未连接设备。见 [T-016](TASKS.md)、[REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
 
 ## 更新纪律
 

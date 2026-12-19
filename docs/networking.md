@@ -10,7 +10,7 @@ description: DAViewer 代理实现机制：优先级链、平台覆盖与维护�
 应用内代理控制应用流量。外部浏览器使用自己的网络配置：
 
 - **应用流量**：OAuth token 交换、API、图片、视频、下载，以及登录 WebView 和隐藏的网页适配器（覆盖范围见下表）。
-- **系统浏览器流量**：「在网页中打开」、成人内容偏好页，以及没有 WebView 监听器时的 OAuth 回退。常规登录在应用内嵌 WebView 中完成。
+- **系统浏览器流量**：「在网页中打开」、成人内容偏好页、Android 用户主动选择的「浏览器授权」，以及没有 WebView 监听器时的 OAuth 回退。常规登录在应用内嵌 WebView 中完成。
 
 应用可以配置自己的路由，但无法静默重配外部浏览器。UI 与诊断必须如实描述这条边界，不能承诺一次成功的连通性测试覆盖了两条路由。
 
@@ -37,11 +37,11 @@ description: DAViewer 代理实现机制：优先级链、平台覆盖与维护�
 | 平台 | 应用 API / 媒体 / 下载 | 隐藏的公开浏览器适配器 | 登录 WebView |
 | --- | --- | --- | --- |
 | Android | 系统/VPN 或动态应用代理 | 进程级 WebView 覆盖 | 同一进程级 WebView 覆盖 |
-| Windows | 动态应用代理 | 共享 WebView2 `--proxy-server` | 同一共享 WebView2 `--proxy-server` |
+| Windows | 动态应用代理 | 共享 WebView2 环境 | 同一 WebView2 环境 |
 | macOS 14+ | 动态应用代理 | `WKWebsiteDataStore.proxyConfigurations` | 同一 `WKWebsiteDataStore.proxyConfigurations` |
 | macOS 12/13 | 动态应用代理 | 仅操作系统系统代理 | 仅操作系统系统代理 |
 
-Windows 的隐藏 WebView 与 Cookie 读取共用同一个 WebView2 环境。登录界面与网页适配器因此使用同一套 Cookie 和代理配置。
+Windows 登录页、隐藏 WebView 和 Cookie 管理器共用同一 WebView2 环境。系统代理由 WebView2 跟随 Windows 设置，手动代理、环境变量和编译参数指定的代理才使用 `--proxy-server`。环境准备期间登录页等待，初始化失败后可用右上角刷新按钮重试。共享数据目录的所有控制器都需要一致的参数和协议注册。
 
 ## 启动连接状态
 

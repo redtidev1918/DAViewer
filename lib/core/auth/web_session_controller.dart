@@ -198,7 +198,10 @@ final class WebSessionController extends StateNotifier<WebSessionState> {
       _cookieManagerFactory?.call() ??
       _ref.read(runtimeProvider).webViewProxyManager?.cookieManager;
 
-  Future<T> _withNativeCookies<T>(Future<T> Function() operation) {
+  Future<T> _withNativeCookies<T>(
+    Future<T> Function() operation, {
+    bool prepareEnvironment = true,
+  }) {
     final id = ++_cookieOperationSequence;
     AppLogger.instance.info(
       'web-session',
@@ -210,6 +213,18 @@ final class WebSessionController extends StateNotifier<WebSessionState> {
         'cookie operation=$id event=started epoch=$_identityEpoch',
       );
       try {
+        // The logout operation owns its own preparation and must register
+        // the deletion before attempting to open the WebView2 profile.
+        if (prepareEnvironment &&
+            _cookieManagerFactory == null &&
+            _ref.mounted) {
+          final manager = _ref.read(runtimeProvider).webViewProxyManager;
+          if (manager != null &&
+              manager.requiresEnvironment &&
+              manager.environment == null) {
+            await manager.prepare();
+          }
+        }
         return await operation();
       } finally {
         AppLogger.instance.info(
@@ -884,14 +899,21 @@ final class WebSessionController extends StateNotifier<WebSessionState> {
     state = const WebSessionState(isLoggedIn: false);
     final nativeClear = _withNativeCookies(() async {
       try {
-        await _nativeCookies?.deleteAllCookies();
+        final manager = _cookieManagerFactory == null
+            ? _ref.read(runtimeProvider).webViewProxyManager
+            : null;
+        if (manager != null && manager.requiresEnvironment) {
+          await manager.prepare(clearForLogout: true);
+        } else {
+          await _nativeCookies?.deleteAllCookies();
+        }
       } on Object catch (error) {
         AppLogger.instance.warning(
           'web-session',
           'explicit logout native clear failed errorType=${error.runtimeType}',
         );
       }
-    });
+    }, prepareEnvironment: false);
     await Future.wait([nativeClear, _store.clear(reason: 'explicit_logout')]);
   }
 

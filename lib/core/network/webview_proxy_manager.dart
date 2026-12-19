@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart' as webview;
 
@@ -9,6 +11,16 @@ import 'proxy_controller.dart';
 import 'system_proxy.dart';
 
 enum WebViewProxyState { system, applied, unsupported, failed, direct }
+
+/// WebView2 already follows Windows proxy changes. Adding an override for the
+/// same endpoint would pin it and change the shared browser process options.
+String? windowsWebViewProxyArgument(
+  ProxySource source,
+  SystemProxyConfig? proxy,
+) {
+  if (proxy == null || source == ProxySource.system) return null;
+  return '--proxy-server=http://${proxy.host}:${proxy.port}';
+}
 
 /// Keeps browser traffic on the same network path as API and download traffic.
 ///
@@ -25,19 +37,36 @@ final class WebViewProxyManager {
 
   final ProxyController _proxyController;
   webview.WebViewEnvironment? _windowsEnvironment;
-  SystemProxyConfig? _windowsConfig;
+  String? _windowsArguments;
   WebViewProxyState _state = WebViewProxyState.direct;
   Future<void>? _preparing;
+  bool _windowsLogoutPending = false;
 
-  webview.WebViewEnvironment? get environment => _windowsEnvironment;
+  // The profile is private until the last explicit logout has succeeded,
+  // even if creating the environment or deleting its cookies failed earlier.
+  webview.WebViewEnvironment? get environment =>
+      _windowsLogoutPending ? null : _windowsEnvironment;
 
-  webview.CookieManager get cookieManager => webview.CookieManager.instance(
-    webViewEnvironment: Platform.isWindows ? _windowsEnvironment : null,
-  );
+  bool get requiresEnvironment =>
+      defaultTargetPlatform == TargetPlatform.windows;
+
+  webview.CookieManager? get cookieManager {
+    // A null ID creates a *new* default environment in the Windows plugin.
+    // Never let a startup race or proxy failure silently select that route.
+    if (requiresEnvironment && environment == null) return null;
+    return webview.CookieManager.instance(
+      webViewEnvironment: _windowsEnvironment,
+    );
+  }
 
   WebViewProxyState get state => _state;
 
-  Future<webview.WebViewEnvironment?> prepare() async {
+  Future<webview.WebViewEnvironment?> prepare({
+    bool clearForLogout = false,
+  }) async {
+    // Hide even a profile whose creation is already in flight. The queued
+    // preparation below owns the deletion in that case.
+    if (requiresEnvironment && clearForLogout) _windowsLogoutPending = true;
     final active = _preparing;
     if (active != null) {
       await active;
@@ -56,7 +85,7 @@ final class WebViewProxyManager {
   Future<webview.WebViewEnvironment?> _prepareNow() async {
     final proxy = _proxyController.config;
     try {
-      if (Platform.isWindows) {
+      if (requiresEnvironment) {
         await _prepareWindows(proxy);
       } else if (Platform.isAndroid) {
         await _prepareAndroid(proxy);
@@ -78,7 +107,7 @@ final class WebViewProxyManager {
         stack,
       );
     }
-    return _windowsEnvironment;
+    return environment;
   }
 
   Future<void> _prepareAndroid(SystemProxyConfig? proxy) async {
@@ -122,25 +151,43 @@ final class WebViewProxyManager {
   }
 
   Future<void> _prepareWindows(SystemProxyConfig? proxy) async {
-    if (_windowsEnvironment != null && proxy == _windowsConfig) {
-      _state = proxy == null
-          ? WebViewProxyState.direct
-          : WebViewProxyState.applied;
-      return;
-    }
-    final previous = _windowsEnvironment;
-    _windowsEnvironment = null;
-    _windowsConfig = proxy;
-    if (previous != null) await previous.dispose();
-    _windowsEnvironment = await webview.WebViewEnvironment.create(
-      settings: webview.WebViewEnvironmentSettings(
-        additionalBrowserArguments: proxy == null
-            ? null
-            : '--proxy-server=http://${proxy.host}:${proxy.port}',
-      ),
+    final clearOnOpen = _windowsLogoutPending;
+    final arguments = windowsWebViewProxyArgument(
+      _proxyController.source,
+      proxy,
     );
+    if (_windowsEnvironment == null || arguments != _windowsArguments) {
+      final previous = _windowsEnvironment;
+      _windowsEnvironment = null;
+      if (previous != null) await previous.dispose();
+      _windowsEnvironment = await webview.WebViewEnvironment.create(
+        settings: webview.WebViewEnvironmentSettings(
+          additionalBrowserArguments: arguments,
+          // Keep the OAuth redirect inside WebView2. The shared browser
+          // process requires identical registrations for every controller.
+          customSchemeRegistrations: [
+            webview.CustomSchemeRegistration(
+              scheme: 'dakit',
+              hasAuthorityComponent: true,
+            ),
+          ],
+        ),
+      );
+      _windowsArguments = arguments;
+    }
+    if (clearOnOpen) {
+      final cookies = webview.CookieManager.instance(
+        webViewEnvironment: _windowsEnvironment!,
+      );
+      if (!await cookies.deleteAllCookies()) {
+        throw StateError('WebView2 failed to clear cookies on logout');
+      }
+      _windowsLogoutPending = false;
+    }
     _state = proxy == null
         ? WebViewProxyState.direct
+        : arguments == null
+        ? WebViewProxyState.system
         : WebViewProxyState.applied;
   }
 

@@ -188,6 +188,28 @@ final class AppStrings {
   String get loginBrowserOpenFailed => _lang == AppLanguage.zh
       ? '无法打开官方登录页。请检查网络后重试。'
       : 'Could not open the official sign-in page. Check the network and try again.';
+  String get loginWebView2Unavailable => _lang == AppLanguage.zh
+      ? '无法启动 WebView2 登录窗口。请点击右上角的刷新按钮重试。如果仍无法打开，请重启 DAViewer。'
+      : 'WebView2 could not start the sign-in window. Use Refresh at the top right to try again. If the problem persists, restart DAViewer.';
+  String get googleLoginWarning => _lang == AppLanguage.zh
+      ? 'Google 登录可能失败。请使用注册时的登录方式。若卡住，请保留此页，尝试浏览器授权。'
+      : 'Google sign-in may fail. Use the method you signed up with. If it stalls, keep this page open and try your browser.';
+  String get browserAuthorizationOpened => _lang == AppLanguage.zh
+      ? '请保留此页，在浏览器中完成授权。若提示打开 DA Viewer，请选择「打开」。'
+      : 'Keep this page open and finish authorization in your browser. If prompted to open DA Viewer, choose Open.';
+  String get authorizeInBrowser =>
+      _lang == AppLanguage.zh ? '浏览器授权' : 'Use browser';
+  String get browserAuthorizationFailed => _lang == AppLanguage.zh
+      ? '无法打开系统浏览器。请检查默认浏览器后重试，或继续在此登录。'
+      : 'Could not open your browser. Check your default browser and retry, or continue signing in here.';
+  String get socialSignInRejected => _lang == AppLanguage.zh
+      ? 'DeviantArt 未接受此次第三方登录（403）。请按网页提示使用注册时的登录方式。'
+      : 'DeviantArt declined this social sign-in (403). Follow the page prompts and use the method you signed up with.';
+  String get verifyWebSessionHint => _lang == AppLanguage.zh
+      ? '应用已获授权。系统浏览器的登录状态不会同步，个性化推荐还需在此验证同一账号。'
+      : 'App authorized. Your browser session stays separate. Verify the same account here for personalized recommendations.';
+  String get verifyWebSession =>
+      _lang == AppLanguage.zh ? '验证网页会话' : 'Verify session';
   String get loginNetworkFailure => _lang == AppLanguage.zh
       ? '授权服务暂时无法连接。请在设置中检查网络代理后重试。'
       : 'The authorization service is temporarily unreachable. Check the proxy in Settings and try again.';

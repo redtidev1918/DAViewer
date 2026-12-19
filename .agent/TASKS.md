@@ -17,8 +17,10 @@
 | T-013 | 搜索修复 0.7.1 发布与核验 | DONE | PR #153 与正式发布运行成功；三平台资产、digest、元数据及中英文线上下载页已核验，见 [REG-028](../docs/regressions/028-global-user-lookup.md)。 |
 | T-014 | 搜索历史扩容与列表交互优化 | DONE | 本地 Code Verified；658 测试、旧代码 9 项失败与原生渲染证据见 [REG-029](../docs/regressions/029-search-history-list.md)。用户已恢复发布授权，交付跟进见 T-015。 |
 | T-015 | 搜索历史与标签记录 0.7.2 发布 | IN_PROGRESS | 用户已恢复发版部署授权；按 notes-first 跟进 PR、CI、正式资产与线上下载页。 |
-| T-016 | Android 第三方登录白屏与 OAuth/Web Session 衔接回归 | IN_PROGRESS | 0.7.3 发布和资产已核验。Android 真机登录仍停在 DeviantArt 第三方登录接口，后续验收见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。Issue #156 保持 Open。 |
-| T-017 | App 更新说明优先读取 main 上的对应版本 | DONE | 已在 `codex/update-notes-main-fallback` 工作区实现并通过代码验证，发版未执行。见 [HANDOFF](HANDOFF.md)。 |
+| T-016 | Android 第三方登录白屏与 OAuth/Web Session 衔接回归 | IN_PROGRESS | [#156](https://github.com/redtidev1918/DAViewer/issues/156) 已有独立 ARM64 浏览器授权候选，尚待 Android 真机、网页补验及重启复验。见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。 |
+| T-017 | App 更新说明优先读取 main 上的对应版本 | DONE | PR #162 已合并并随 0.7.4 发布。验证证据见 [HANDOFF](HANDOFF.md)。 |
+| T-018 | Windows 系统代理下打开登录页 | IN_PROGRESS | [#164](https://github.com/redtidev1918/DAViewer/issues/164) 本机候选包已在系统代理开启时显示官方表单，待报告人环境确认。见 [REG-031](../docs/regressions/031-windows-login.md#local-candidate-run)。 |
+| T-019 | Windows 授权结果返回原窗口 | IN_PROGRESS | [#165](https://github.com/redtidev1918/DAViewer/issues/165) 双进程投递到 SDK 的模拟事务通过。用户在 Chrome 的 Google 登录回到表单，未产生授权回调。真实兑换、会话和重启恢复仍待验。见 [REG-031](../docs/regressions/031-windows-login.md#windows-callback-integration)。 |
 
 ## 更新规则
 

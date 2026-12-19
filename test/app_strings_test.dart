@@ -5,6 +5,13 @@ void main() {
   const en = AppStrings.en;
   const zh = AppStrings.zh;
 
+  test('Google sign-in warning keeps the original sign-up method', () {
+    expect(zh.googleLoginWarning, contains('注册时'));
+    expect(en.googleLoginWarning, contains('signed up'));
+    expect(zh.googleLoginWarning, contains('Google'));
+    expect(en.googleLoginWarning, contains('Google'));
+  });
+
   test('search history controls and confirmation are localized', () {
     expect(zh.searchHistoryCount(100), '100 条记录 · 最近搜索在前');
     expect(en.searchHistoryCount(100), '100 searches · Most recent first');

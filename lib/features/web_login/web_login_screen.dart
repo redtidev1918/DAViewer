@@ -39,6 +39,8 @@ final class WebLoginScreen extends ConsumerStatefulWidget {
   ConsumerState<WebLoginScreen> createState() => _WebLoginScreenState();
 }
 
+enum _BrowserLaunch { idle, opening, opened, failed }
+
 final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
   static final Uri _loginUri = Uri.parse(
     'https://www.deviantart.com/users/login',
@@ -60,10 +62,14 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
   StreamSubscription<Uri>? _returnHomeSub;
   late final WebViewOAuthBridge? _bridge;
   Uri? _authorizeUri;
+  _BrowserLaunch _browserLaunch = _BrowserLaunch.idle;
+  bool _socialSignInRejected = false;
+  bool _verifyingWeb = false;
   bool _returningFromCallback = false;
   int _webViewGeneration = 0;
   bool _rendererGone = false;
   Uri? _mainFrameUrl;
+  bool _awaitingWebView2RedirectAbort = false;
   bool _loading = true;
   bool _closeAfterReport = false;
   bool _serverConfirmedWebSession = false;
@@ -82,7 +88,9 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
   String _navSource = 'initial';
   double _progress = 0;
   late final AuthController _authController;
-  bool _cookiesReady = false;
+  WebViewEnvironment? _environment;
+  bool _browserReady = false;
+  bool _environmentFailed = false;
   String _closeReason = 'route_removed';
   Future<void> Function()? _failedNavigation;
   int _navigationOperation = 0;
@@ -94,19 +102,20 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
     _sessionStatus = ref.read(webSessionStatusProvider.notifier);
     unawaited(ref.read(webSessionRefresherProvider).yieldToVisible());
     _authController = ref.read(authControllerProvider.notifier);
-    unawaited(
-      ref.read(webSessionControllerProvider.notifier).cookieMutations.then((_) {
-        if (mounted) setState(() => _cookiesReady = true);
-      }),
-    );
+    unawaited(_prepareBrowser());
     final bridge = _bridge = ref.read(runtimeProvider).webViewOAuthBridge;
     if (bridge != null) {
       _launchSub = bridge.launchRequests.listen((uri) {
         if (!mounted || _closed || _route?.isCurrent == false) {
           return;
         }
-        _authorizeUri = uri;
-        _returningFromCallback = false;
+        setState(() {
+          _authorizeUri = uri;
+          _returningFromCallback = false;
+          _browserLaunch = _BrowserLaunch.idle;
+          _socialSignInRejected = false;
+          _verifyingWeb = false;
+        });
         _closeAuthorizationPopup();
         final controller = _controller;
         if (controller != null) _loadAuthRequest(controller, uri);
@@ -118,7 +127,10 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
             !identical(_authorizeUri, authorize)) {
           return;
         }
-        _returningFromCallback = true;
+        setState(() {
+          _returningFromCallback = true;
+          _socialSignInRejected = false;
+        });
         _closeAuthorizationPopup();
         final controller = _controller;
         if (controller != null) _loadCallbackHome(controller);
@@ -144,6 +156,25 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
         await _authController.retryLogin();
       }
     });
+  }
+
+  Future<void> _prepareBrowser() async {
+    await ref.read(webSessionControllerProvider.notifier).cookieMutations;
+    if (!mounted || _closed) return;
+    final manager = ref.read(runtimeProvider).webViewProxyManager;
+    if (manager != null && manager.requiresEnvironment) {
+      // Startup may have exhausted its time budget while WebView2 was still
+      // starting. Passing a null ID here would create a second environment
+      // with incompatible options in the same user data directory.
+      final environment = await manager.prepare();
+      if (!mounted || _closed) return;
+      if (environment == null) {
+        setState(() => _environmentFailed = true);
+        return;
+      }
+      _environment = environment;
+    }
+    setState(() => _browserReady = true);
   }
 
   @override
@@ -195,13 +226,73 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
       _route?.isActive != false &&
       identical(_popupController?.platform, controller.platform);
 
+  static bool _isOfficialSite(Uri? url) =>
+      url != null &&
+      url.scheme == 'https' &&
+      url.host == _homeUri.host &&
+      url.port == 443 &&
+      url.userInfo.isEmpty;
+
+  Future<void> _continueInBrowser() async {
+    final bridge = _bridge;
+    final authorize = _authorizeUri;
+    if (_closed ||
+        _route?.isCurrent == false ||
+        _browserLaunch == _BrowserLaunch.opening ||
+        bridge == null ||
+        authorize == null ||
+        !bridge.canContinueInBrowser(authorize)) {
+      return;
+    }
+    setState(() => _browserLaunch = _BrowserLaunch.opening);
+    // Never forward the current WebView URL or the provider popup. The
+    // original DeviantArt request owns the pending PKCE authorization.
+    final opened = await bridge.continueInBrowser(authorize);
+    if (!mounted || _closed || !identical(_authorizeUri, authorize)) return;
+    setState(() {
+      _browserLaunch = opened || _returningFromCallback
+          ? _BrowserLaunch.opened
+          : _BrowserLaunch.failed;
+    });
+  }
+
+  void _verifyWebSession() {
+    final controller = _controller;
+    final auth = ref.read(authControllerProvider);
+    if (controller == null ||
+        !_ownsController(controller) ||
+        _route?.isCurrent == false ||
+        !auth.oauthSignedIn ||
+        auth.account == null ||
+        _verifyingWeb ||
+        _serverConfirmedWebSession) {
+      return;
+    }
+    // A browser callback establishes OAuth only. Reuse the embedded store
+    // and normal identity checks. Do not launch another OAuth transaction.
+    setState(() {
+      _verifyingWeb = true;
+      _authorizeUri = null;
+      _returningFromCallback = false;
+      _socialSignInRejected = false;
+      _webVerificationDeadlineExceeded = false;
+      _closeAfterReport = false;
+      _reportSeq++;
+    });
+    _sessionObserver?.navigationStarted(loading: true);
+    _sessionObserver?.restart();
+    _loadUri(controller, _loginUri, source: 'web_session_login');
+  }
+
   Future<bool> _openAuthorizationPopup(
     InAppWebViewController controller,
     CreateWindowAction action,
   ) async {
-    if (!_ownsController(controller) ||
-        _authorizeUri == null ||
-        _returningFromCallback) {
+    if (!_ownsController(controller) || _route?.isCurrent == false) {
+      return false;
+    }
+    final pending = _authorizeUri != null && !_returningFromCallback;
+    if (!pending && !ref.read(authControllerProvider).oauthSignedIn) {
       return false;
     }
     final url = action.request.url;
@@ -210,7 +301,7 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
       'authorization popup requested gesture=${action.hasGesture} ${_diagnosticLocation(url)}',
     );
     if (_popupWindowId != null ||
-        _mainFrameUrl?.host != _homeUri.host ||
+        !_isOfficialSite(_mainFrameUrl) ||
         action.hasGesture != true ||
         (url != null &&
             url.scheme != 'https' &&
@@ -246,17 +337,22 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
         if (windowId != null)
           InAppWebView(
             key: ValueKey('web-login-popup-$windowId'),
+            webViewEnvironment: _environment,
+            onPermissionRequest: webSessionPermissionHandler,
             // Attach the actual WebView window opened by the official page.
             // Loading its URL manually would discard window.opener.
             windowId: windowId,
             initialSettings: InAppWebViewSettings(
               javaScriptEnabled: true,
-              useShouldOverrideUrlLoading: true,
+              // WebView2 must surface the same top-level redirect events
+              // from the child as it does from the original window.
+              useShouldOverrideUrlLoading:
+                  defaultTargetPlatform != TargetPlatform.windows,
               useOnRenderProcessGone: Platform.isAndroid,
               regexToCancelSubFramesLoading: r'^dakit://oauth(?:[/?#].*)?$',
             ),
             onWebViewCreated: (controller) {
-              if (mounted && _popupWindowId == windowId) {
+              if (mounted && !_closed && _popupWindowId == windowId) {
                 _popupController = controller;
               }
             },
@@ -415,7 +511,10 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
     _navSource = 'manual_refresh';
     final retry = _failedNavigation;
     final controller = _controller;
-    if (_rendererGone) {
+    if (_environmentFailed) {
+      setState(() => _environmentFailed = false);
+      unawaited(_prepareBrowser());
+    } else if (_rendererGone) {
       setState(() => _rendererGone = false);
     } else if (controller != null && _returningFromCallback && retry != null) {
       _loadCallbackHome(controller);
@@ -701,6 +800,30 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
     final s = strings(ref.watch(appLanguageProvider));
     final theme = Theme.of(context);
     final auth = ref.watch(authControllerProvider);
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    final supportsBrowser =
+        android || defaultTargetPlatform == TargetPlatform.windows;
+    final platformKey = android ? 'android' : 'windows';
+    final offerBrowser =
+        supportsBrowser &&
+        !auth.oauthSignedIn &&
+        !_returningFromCallback &&
+        (_browserLaunch == _BrowserLaunch.opening ||
+            _bridge?.canContinueInBrowser(_authorizeUri) == true);
+    final offerWebLogin =
+        supportsBrowser &&
+        !_environmentFailed &&
+        _controller != null &&
+        auth.oauthSignedIn &&
+        auth.account != null &&
+        !_serverConfirmedWebSession &&
+        !_verifyingWeb &&
+        !_rendererGone &&
+        _popupWindowId == null &&
+        (_authorizeUri == null ||
+            _browserLaunch == _BrowserLaunch.opened ||
+            _browserLaunch == _BrowserLaunch.opening ||
+            _webVerificationDeadlineExceeded);
 
     // When OAuth finishes, close only after the deviantart home page reports
     // the real web session (onLoadStop + _reportWebSession). Closing on a fixed
@@ -713,7 +836,9 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
           next.account != null &&
           mounted &&
           !_closed) {
-        if (_failedNavigation == null && !_rendererGone) {
+        if (_failedNavigation == null &&
+            !_rendererGone &&
+            !_environmentFailed) {
           _closeAfterReport = true;
           // A signed-in page may arrive before /whoami. Its earlier report is
           // correctly rejected by the logout fence; resample the current
@@ -770,7 +895,7 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
             icon: Icon(_popupWindowId == null ? Icons.check : Icons.close),
           ),
         ],
-        bottom: _loading
+        bottom: _loading && !_environmentFailed
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(3),
                 child: LinearProgressIndicator(
@@ -780,42 +905,75 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
               )
             : null,
       ),
-      body: _withAuthorizationPopup(
-        Column(
-          children: <Widget>[
-            if (_challengeBlocked)
-              _LoginChallengeBanner(
-                message: s.webLoginChallengeExceeded,
-                refreshLabel: s.refresh,
-                onRefresh: _refresh,
+      body: Column(
+        children: <Widget>[
+          if (_challengeBlocked)
+            _LoginChallengeBanner(
+              message: s.webLoginChallengeExceeded,
+              refreshLabel: s.refresh,
+              onRefresh: _refresh,
+            ),
+          if (_environmentFailed)
+            _LoginErrorBanner(message: s.loginWebView2Unavailable),
+          if (_failedNavigation != null || _rendererGone)
+            _LoginErrorBanner(message: s.loginBrowserOpenFailed),
+          if (_closeAfterReport && !offerWebLogin)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(s.syncingAfterLogin),
+            ),
+          if (_webVerificationDeadlineExceeded &&
+              auth.oauthSignedIn &&
+              auth.account != null)
+            _LoginErrorBanner(
+              message: '${s.loginSuccess} ${s.recommendedSessionUnverified}',
+            ),
+          if (auth.error != null)
+            _LoginErrorBanner(
+              message: friendlyLoginErrorMessage(auth.error!, s),
+            ),
+          if (offerBrowser && _browserLaunch == _BrowserLaunch.failed)
+            _LoginErrorBanner(
+              key: ValueKey('$platformKey-browser-error'),
+              message: s.browserAuthorizationFailed,
+            ),
+          if (offerBrowser)
+            _VerificationHint(
+              message: _browserLaunch == _BrowserLaunch.opened
+                  ? s.browserAuthorizationOpened
+                  : _socialSignInRejected
+                  ? s.socialSignInRejected
+                  : s.googleLoginWarning,
+              action: TextButton(
+                key: ValueKey('$platformKey-browser-login'),
+                onPressed: _browserLaunch == _BrowserLaunch.opening
+                    ? null
+                    : _continueInBrowser,
+                child: Text(s.authorizeInBrowser),
               ),
-            if (_failedNavigation != null)
-              _LoginErrorBanner(message: s.loginBrowserOpenFailed),
-            if (_rendererGone)
-              _LoginErrorBanner(message: s.loginBrowserOpenFailed),
-            if (_closeAfterReport)
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(s.syncingAfterLogin),
+            )
+          else if (offerWebLogin)
+            _VerificationHint(
+              message: s.verifyWebSessionHint,
+              action: TextButton(
+                key: ValueKey('$platformKey-verify-web'),
+                onPressed: _verifyWebSession,
+                child: Text(s.verifyWebSession),
               ),
-            if (_webVerificationDeadlineExceeded &&
-                auth.oauthSignedIn &&
-                auth.account != null)
-              _LoginErrorBanner(
-                message: '${s.loginSuccess} ${s.recommendedSessionUnverified}',
-              ),
-            if (auth.error != null)
-              _LoginErrorBanner(
-                message: friendlyLoginErrorMessage(auth.error!, s),
-              ),
-            if (!auth.oauthSignedIn) _VerificationHint(s: s),
-            Expanded(
-              child: ColoredBox(
+            )
+          else if (_socialSignInRejected)
+            _LoginErrorBanner(message: s.socialSignInRejected)
+          else if (!auth.oauthSignedIn)
+            _VerificationHint(message: s.verificationHint),
+          Expanded(
+            // Keep recovery controls reachable even over a stalled popup.
+            child: _withAuthorizationPopup(
+              ColoredBox(
                 color: theme.scaffoldBackgroundColor,
-                child: !_cookiesReady
-                    ? const Center(child: CircularProgressIndicator())
-                    : _rendererGone
+                child: _rendererGone || _environmentFailed
                     ? const SizedBox.expand()
+                    : !_browserReady
+                    ? const Center(child: CircularProgressIndicator())
                     : InAppWebView(
                         // A stable key keeps one WebView/controller across sibling
                         // banner insertions. Without it, showing the challenge or
@@ -823,17 +981,27 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
                         // the WebView, which reloads deviantart.com and can feed a
                         // challenge into an automatic reload loop.
                         key: ValueKey('web-login-webview-$_webViewGeneration'),
+                        webViewEnvironment: _environment,
+                        onPermissionRequest: webSessionPermissionHandler,
                         initialUrlRequest: _authorizeUri == null
                             ? URLRequest(
                                 url: WebUri(
-                                  (auth.oauthSignedIn ? _homeUri : _loginUri)
+                                  (auth.oauthSignedIn && !_verifyingWeb
+                                          ? _homeUri
+                                          : _loginUri)
                                       .toString(),
                                 ),
                               )
                             : null,
                         initialSettings: InAppWebViewSettings(
                           javaScriptEnabled: true,
-                          useShouldOverrideUrlLoading: true,
+                          // The Windows plugin sources onLoadStart from
+                          // NavigationStarting only when Fetch interception
+                          // is off. A 302 to dakit: can bypass Fetch entirely.
+                          // Don't serve a document for this scheme or store
+                          // the redirect (including its code) in history.
+                          useShouldOverrideUrlLoading:
+                              defaultTargetPlatform != TargetPlatform.windows,
                           useOnRenderProcessGone: Platform.isAndroid,
                           supportMultipleWindows:
                               defaultTargetPlatform == TargetPlatform.android,
@@ -917,15 +1085,23 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
                           }
                         },
                         shouldOverrideUrlLoading: _callbackPolicy,
+                        // The Windows plugin handles NewWindowRequested even
+                        // without Android's supportMultipleWindows setting.
+                        // Without this callback it navigates the opener.
                         onCreateWindow:
-                            defaultTargetPlatform == TargetPlatform.android
+                            defaultTargetPlatform == TargetPlatform.android ||
+                                defaultTargetPlatform == TargetPlatform.windows
                             ? _openAuthorizationPopup
                             : null,
                         onLoadStart: (controller, url) {
                           if (!_ownsController(controller)) return;
                           if (_handlePossibleOAuthCallback(controller, url)) {
+                            _awaitingWebView2RedirectAbort =
+                                defaultTargetPlatform == TargetPlatform.windows;
                             return;
                           }
+                          _awaitingWebView2RedirectAbort = false;
+                          _socialSignInRejected = false;
                           _reportSeq++;
                           _mainFrameUrl = url?.uriValue;
                           _sessionObserver?.navigationStarted(loading: true);
@@ -1014,6 +1190,18 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
                           );
                         },
                         onReceivedError: (controller, request, error) {
+                          // An unserved custom scheme finishes with status 9.
+                          // The plugin reports the prior HTTP document as the
+                          // source. Never turn that into a retry of authorize.
+                          if (_awaitingWebView2RedirectAbort &&
+                              _ownsController(controller) &&
+                              request.isForMainFrame == true) {
+                            _awaitingWebView2RedirectAbort = false;
+                            if (error.type ==
+                                WebResourceErrorType.CONNECTION_ABORTED) {
+                              return;
+                            }
+                          }
                           final chromium = RegExp(r'\bnet::ERR_[A-Z0-9_]+\b')
                               .firstMatch(error.description)
                               ?.group(0);
@@ -1025,6 +1213,25 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
                         },
                         onReceivedHttpError: (controller, request, response) {
                           final status = response.statusCode;
+                          // REG-030: this specific subresource is the social
+                          // sign-in XHR. A generic 403 may be an interactive
+                          // challenge and must remain on the original page.
+                          if (android &&
+                              status == 403 &&
+                              request.isForMainFrame == false &&
+                              _ownsController(controller) &&
+                              _isOfficialSite(_mainFrameUrl) &&
+                              _isOfficialSite(request.url) &&
+                              request.url.path ==
+                                  '/_puppy/dasignupsignin/signin_social' &&
+                              !_returningFromCallback &&
+                              !_socialSignInRejected) {
+                            AppLogger.instance.info(
+                              'webview',
+                              'social sign-in rejected http=403',
+                            );
+                            setState(() => _socialSignInRejected = true);
+                          }
                           _recordLoadFailure(
                             controller,
                             request,
@@ -1066,8 +1273,8 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
                       ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1131,9 +1338,10 @@ final class _LoginChallengeBanner extends StatelessWidget {
 }
 
 final class _VerificationHint extends StatelessWidget {
-  const _VerificationHint({required this.s});
+  const _VerificationHint({required this.message, this.action});
 
-  final AppStrings s;
+  final String message;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -1152,11 +1360,12 @@ final class _VerificationHint extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                s.verificationHint,
+                message,
                 style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
+            ?action,
           ],
         ),
       ),
@@ -1168,7 +1377,7 @@ final class _VerificationHint extends StatelessWidget {
 /// page that logged the user into the web session but failed the token
 /// exchange is not silently reported as success.
 final class _LoginErrorBanner extends StatelessWidget {
-  const _LoginErrorBanner({required this.message});
+  const _LoginErrorBanner({super.key, required this.message});
 
   final String message;
 

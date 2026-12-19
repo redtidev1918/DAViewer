@@ -13,7 +13,15 @@ description: 怎么登录、为什么会提示登录失效、如何重新登录�
 
 - 一切登录、注册、找回密码和第三方登录（Google、Apple 等）都在这个官方页面完成，DAViewer 不单独做「社交登录」。
 - 出现人机验证（验证码）时按页面提示完成，应用会一直等你。
-- 登录一次会同时完成两件事：账号授权，以及 DAViewer 内部的网站登录状态。之后「推荐」、关注、收藏和通知都可以用。
+- 账号授权与「推荐」所需的网页会话分别验证。应用内登录通常可以一次完成两项。
+
+### Windows 或 Android 上第三方登录卡住怎么办？
+
+在应用内使用 Google 登录可能失败。已有 DeviantArt 账号可以先点页面上的 **Log In**。如果验证后回到原表单，点顶部的 **浏览器授权**，在系统浏览器的 DeviantArt 官方页面继续。请保留应用内登录页。Windows 提示「打开 DA Viewer」时选「打开」。如果系统询问打开哪个应用，请选择刚才发起授权的 DAViewer。
+
+浏览器的 Cookie 不会复制到应用。如果返回后提示 **验证网页会话**，请在应用内用同一个账号完成验证。
+
+用 Google 注册的账号仍需选择 Google。如果在系统浏览器也反复回到表单，可先从 [DeviantArt 登录页](https://www.deviantart.com/users/login) 直接确认能否登录，再回到应用发起授权。详见 [DeviantArt 登录帮助](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in)。
 
 ## 登录成功后，推荐页面为什么还是空白？
 

@@ -12,8 +12,8 @@ import '../diagnostics/app_logger.dart';
 /// gets both, regardless of which provider (DeviantArt / Google / Apple) they
 /// pick on that page.
 ///
-/// The system browser is only a fallback for the rare case where no WebView
-/// listener is subscribed (the login screen is not open).
+/// An explicit browser handoff reuses the SDK request and callback listener.
+/// Its browser cookies are separate from the embedded Web Session.
 final class WebViewOAuthBridge implements ExternalUriLauncher {
   WebViewOAuthBridge({ExternalUriLauncher? fallback})
     : _fallback = fallback ?? const DesktopUriLauncher();
@@ -28,6 +28,40 @@ final class WebViewOAuthBridge implements ExternalUriLauncher {
   Uri? _embeddedAuthorize;
   String? _pendingState;
   int _launchGeneration = 0;
+  int? _openingBrowser;
+
+  bool canContinueInBrowser(Uri? authorize) =>
+      authorize != null &&
+      identical(authorize, _embeddedAuthorize) &&
+      _openingBrowser == null &&
+      _pendingState?.isNotEmpty == true &&
+      _callbackController.hasListener &&
+      authorize.scheme == 'https' &&
+      authorize.host == 'www.deviantart.com' &&
+      authorize.port == 443 &&
+      authorize.userInfo.isEmpty &&
+      authorize.path == '/oauth2/authorize';
+
+  /// Only an explicit user action may open the original DAKit authorization.
+  /// Never forward a provider popup, current WebView URL or a new transaction.
+  Future<bool> continueInBrowser(Uri authorize) async {
+    if (!canContinueInBrowser(authorize)) return false;
+    final generation = _launchGeneration;
+    _openingBrowser = generation;
+    try {
+      await _fallback.launch(authorize);
+      return generation == _launchGeneration;
+    } on Object catch (error) {
+      // Launcher exceptions may include the full authorization URL.
+      AppLogger.instance.warning(
+        'oauthBridge',
+        'browser handoff failed errorType=${error.runtimeType}',
+      );
+      return false;
+    } finally {
+      if (_openingBrowser == generation) _openingBrowser = null;
+    }
+  }
 
   /// Authorize URLs that should be loaded in the login WebView.
   Stream<Uri> get launchRequests => _launchController.stream;
@@ -98,6 +132,7 @@ final class WebViewOAuthBridge implements ExternalUriLauncher {
 
   void invalidate() {
     _launchGeneration++;
+    _openingBrowser = null;
     _embeddedAuthorize = null;
     _pendingState = null;
   }
@@ -152,11 +187,17 @@ final class _NativeCallbacks implements InitialCallbackUriSource {
   @override
   Stream<Uri> get uris {
     final beforeLaunch = bridge._launchGeneration;
-    return native.uris.where(
-      (uri) =>
-          bridge._launchGeneration > beforeLaunch &&
-          bridge._claimCallback(uri, channel: 'native'),
-    );
+    return native.uris.where((uri) {
+      if (!WebViewOAuthBridge._matchesRedirect(uri)) return false;
+      final launched = bridge._launchGeneration > beforeLaunch;
+      // Distinguish OS delivery from transaction acceptance. Even rejected
+      // probes must not reveal the URI, state, code or validation details.
+      AppLogger.instance.info(
+        'oauthBridge',
+        'native redirect observed launched=$launched pending=${bridge._pendingState != null}',
+      );
+      return launched && bridge._claimCallback(uri, channel: 'native');
+    });
   }
 
   @override

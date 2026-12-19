@@ -40,6 +40,29 @@ A native cold-start callback must match the persisted pending transaction. An
 accepted success for an embedded launch starts one return-home navigation and a
 fresh bounded window. DAKit validates PKCE and exchanges the code.
 
+Windows registers `dakit` in the shared WebView2 environment and receives
+top-level redirects through `NavigationStarting` via `onLoadStart`. A 302 can
+skip the plugin's Fetch interception. The callback has no document response,
+keeping the authorization code out of navigation history. External browser
+fallback still uses the Windows protocol handler and `app_links`. After
+acknowledgement the original window restores itself asynchronously.
+`native redirect observed` records delivery to Dart. Only `callback received`
+records acceptance by the active transaction.
+
+On Windows, user-initiated authorization popups on the official site attach
+by native window ID, keeping the opener alive. The login page, popup and
+background probe explicitly deny device permissions to avoid a null plugin
+reply. The ZIP distribution uses WebView2's default data directory. Moving
+to another directory does not inherit the previous folder's browser profile
+or the user's regular browser session. Verify Google identity, DeviantArt
+authorization and the web session separately. See [REG-031](../regressions/031-windows-login.md).
+
+Android and Windows users can continue the current authorization in the system
+browser. The launcher uses only DAKit's original DeviantArt authorization URL.
+The login route keeps ownership and both callback channels share one claim.
+Browser cookies remain separate. Users can verify the same account inside the
+app after authorization without starting a new OAuth transaction.
+
 Account loading prompts a fresh sample of the current document. The login page
 closes automatically after a matching Web identity, CSRF and saved Cookie
 snapshot are available. Sync status appears above the WebView. If observation

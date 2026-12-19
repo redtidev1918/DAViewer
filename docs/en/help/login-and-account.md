@@ -13,7 +13,15 @@ Tap **Login** (shown in the top-right corner while signed out) and complete sign
 
 - All sign-in, registration, password recovery, and provider logins (Google, Apple, …) happen on that official page; DAViewer has no separate "social login".
 - Complete any CAPTCHA as prompted — the app waits for you.
-- One sign-in does two things at once: account authorization and the app's internal website session. After that, recommendations, watching, favourites, and notifications all work.
+- DAViewer verifies account authorization and the website session for recommendations separately. Signing in inside the app usually completes both checks.
+
+### What if social sign-in stalls on Windows or Android?
+
+Google sign-in can fail in the app. If you already have a DeviantArt account, select **Log In** on the page. If verification returns you to the form, select **Use browser** at the top and continue on DeviantArt in your system browser. Keep the app's login page open. On Windows, choose **Open** when prompted to open DA Viewer. If asked which app to open, choose the DAViewer installation that started sign-in.
+
+Browser cookies stay in the browser. If prompted, tap **Verify session** and sign in with the same account inside DAViewer.
+
+If you signed up with Google, keep using Google. If the browser keeps returning to the form, check whether you can [sign in directly on DeviantArt](https://www.deviantart.com/users/login) before starting authorization from the app again. See [DeviantArt's sign-in help](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in).
 
 ## Why is the feed still empty after signing in?
 

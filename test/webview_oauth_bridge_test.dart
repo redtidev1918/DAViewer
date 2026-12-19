@@ -1,7 +1,22 @@
+import 'dart:async';
+
 import 'package:dakit_api/dakit_api.dart';
 import 'package:dakit_core/dakit_core.dart';
 import 'package:daviewer/core/auth/webview_oauth_bridge.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+final class _Browser implements ExternalUriLauncher {
+  final requests = <Uri>[];
+  Completer<void>? wait;
+  bool fail = false;
+
+  @override
+  Future<void> launch(Uri uri) async {
+    requests.add(uri);
+    if (fail) throw StateError('synthetic launcher error');
+    await wait?.future;
+  }
+}
 
 final class _InitialLink implements InitialCallbackUriSource {
   Uri? link;
@@ -31,6 +46,69 @@ final class _PendingStore implements PendingAuthorizationStore {
 }
 
 void main() {
+  test(
+    'browser continuation keeps one PKCE owner across retries and replacement',
+    () async {
+      final browser = _Browser();
+      final bridge = WebViewOAuthBridge(fallback: browser);
+      addTearDown(bridge.dispose);
+      final launches = <Uri>[];
+      final callbacks = <Uri>[];
+      final homes = <Uri>[];
+      addTearDown(bridge.launchRequests.listen(launches.add).cancel);
+      addTearDown(bridge.callbacks.uris.listen(callbacks.add).cancel);
+      addTearDown(bridge.returnHomeRequests.listen(homes.add).cancel);
+      final config = OAuthConfig(
+        clientId: 'test',
+        redirectUri: Uri.parse('dakit://oauth/callback'),
+      );
+      final first = PkceFlow().start(config).authorizationUri;
+      final next = PkceFlow().start(config).authorizationUri;
+      expect(bridge.canContinueInBrowser(null), isFalse);
+      await bridge.launch(first);
+      expect(bridge.canContinueInBrowser(first), isTrue);
+      expect(
+        await bridge.continueInBrowser(Uri.parse(first.toString())),
+        isFalse,
+      );
+      browser.fail = true;
+      expect(await bridge.continueInBrowser(first), isFalse);
+      expect(bridge.canContinueInBrowser(first), isTrue);
+      browser.fail = false;
+      final gate = browser.wait = Completer<void>();
+      final opening = bridge.continueInBrowser(first);
+      expect(await bridge.continueInBrowser(first), isFalse);
+      await bridge.launch(next);
+      expect(await bridge.continueInBrowser(first), isFalse);
+      final nextGate = browser.wait = Completer<void>();
+      final nextOpening = bridge.continueInBrowser(next);
+      gate.complete();
+      expect(await opening, isFalse);
+      expect(bridge.canContinueInBrowser(next), isFalse);
+      nextGate.complete();
+      expect(await nextOpening, isTrue);
+      expect(browser.requests, [first, first, next]);
+      expect(browser.requests.last, same(next));
+      Uri callback(Uri uri) => config.redirectUri.replace(
+        queryParameters: {
+          'state': uri.queryParameters['state']!,
+          'code': 'synthetic',
+        },
+      );
+      expect(bridge.addCallback(callback(first), authorize: next), isFalse);
+      expect(bridge.addCallback(callback(next), authorize: next), isTrue);
+      expect(await bridge.continueInBrowser(next), isFalse);
+      await Future<void>.delayed(Duration.zero);
+      expect(launches, [first, next]);
+      expect(callbacks, [callback(next)]);
+      expect(homes, [next]);
+      await bridge.launch(next);
+      bridge.abandon(next);
+      expect(await bridge.continueInBrowser(next), isFalse);
+      expect(browser.requests, hasLength(3));
+    },
+  );
+
   test(
     'cold-start redirect must own the persisted authorization state',
     () async {
