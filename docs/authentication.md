@@ -7,7 +7,7 @@ description: DAViewer 认证与会话恢复的实现契约：会话角色、冷�
 
 语言 / Language：中文 · [English](en/authentication.md)
 
-DAViewer 只有一个用户身份：官方 DeviantArt OAuth 会话。应用既不接收也不存储 DeviantArt、Google、Apple、Facebook 或 Mac 的密码。凭据与各服务商的安全校验都留在 DeviantArt 官方页面，应用只在自己的内嵌 WebView 中展示该页面。
+DAViewer 使用 DeviantArt 官方 OAuth 会话确认用户身份。登录凭据和安全校验由 DeviantArt 及所选服务商的官方页面处理。无论在系统浏览器还是应用内登录，DAViewer 都不接收或保存密码。
 
 ## 用户指引
 
@@ -27,16 +27,19 @@ v0.5.13 的 Android 原始故障仍未通过实机验收：`rfy-4` 的实际废�
 
 ## 单入口登录契约
 
-Android 使用 DAKit 的 `app_links` 回调源，Manifest 关闭
-`flutter_deeplinking_enabled`，避免同一回调进入 Flutter 路由并提前移除登录页。
-WebView 和原生回调交给同一个 PKCE 事务消费；网页显示首页本身不代表 OAuth 成功。
-原生与内嵌回调共用当前授权事务的 `state` 和一次消费权，内嵌回调还要求当前 WebView 所属页面。
-冷启动原生回调必须匹配安全存储中的待完成事务。当前内嵌授权收到成功回调后触发一次首页导航并
-重新开始有界观察；DAKit 负责最终 PKCE 校验和换取 token。
+Windows 和 Android 未登录时先显示「浏览器授权」（主操作）和「在应用内登录」。
+选择方式后才启动 DAKit 的 OAuth/PKCE 事务和 5 分钟回调计时。macOS 直接进入内嵌登录。
+
+- **浏览器授权** 通过 DAKit 的 `SystemUriLauncher` 调用 `url_launcher`，只在系统浏览器打开当前事务的 DeviantArt 授权地址，不转发弹窗或动态页面地址。登录页保留事务所有权，`app_links` 将 `dakit://oauth/callback` 交回应用。若用户一直使用浏览器授权，DAKit 换票成功后才创建登录 WebView，加载 DeviantArt 首页验证网页会话。
+- **在应用内登录** 直接用登录 WebView 打开授权地址。接受成功回调后只导航一次首页，重新开始有时限的网页会话观察。
+
+原生与内嵌回调必须匹配当前事务的 `state`，同一事务只接收一次。内嵌回调还须来自该事务所属的 WebView。
+冷启动原生回调必须匹配安全存储中的待完成事务。DAKit 负责 PKCE 校验和换票。
+Android 在 Manifest 关闭 `flutter_deeplinking_enabled`，避免 Flutter 路由与 `app_links` 重复处理回调并提前移除登录页。
 
 Windows 在共享 WebView2 环境注册 `dakit`，通过顶层 `NavigationStarting` 对应的
 `onLoadStart` 接收回调。302 跳转可能跳过插件的 Fetch 拦截。回调没有网页响应，
-不会将授权码写进导航历史。外部浏览器回退仍走 Windows 协议注册和 `app_links`。
+不会将授权码写进导航历史。系统浏览器授权通过 Windows 协议注册和 `app_links` 返回原窗口。
 收到窗口应答后，由原窗口异步恢复前台。日志中 `native redirect observed` 表示
 原生事件到达 Dart，`callback received` 表示当前授权事务已接收回调。
 
@@ -45,10 +48,8 @@ Windows 登录页为官方页面上由用户操作触发的授权弹窗绑定原
 WebView2 的默认数据目录。换目录运行时，内嵌浏览器不会自动继承旧目录或日常浏览器
 的登录状态。Google 身份验证、DeviantArt 授权与网页会话分别验收，见 [REG-031](regressions/031-windows-login.md)。
 
-Android 和 Windows 用户可主动在系统浏览器继续同一笔授权。入口只打开 DAKit 为当前事务生成的
-DeviantArt 授权地址，不转发第三方弹窗或动态页面地址。登录页保留回调所有权，原生
-和内嵌路径共用一次消费权。系统浏览器的 Cookie 独立，授权后可在应用内单独验证同账号
-网页会话。这一步不新建 OAuth 事务。当前证据见 [REG-030](regressions/030-android-social-login-web-session-handoff.md)。
+授权有效期内切换登录方式，复用原授权地址、PKCE 事务和截止时间。授权超时后刷新会发起新事务，不再加载旧请求。
+系统浏览器与应用内 WebView 的 Cookie 相互独立。授权完成后若需「验证网页会话」，用户在应用内验证同一账号即可，无需重新发起 OAuth。
 
 账号加载完成会重新读取当前文档。自动关闭登录页需要同账号的 Web 身份、CSRF 和
 已保存的 Cookie 快照。同步状态显示在 WebView 上方，观察到期后提示推荐会话尚未确认。
@@ -61,18 +62,9 @@ Token、PKCE 和网页协议解析由 DAKit 负责。TokenStore 写入、世代�
 也不在旧清理失败后再次登出新账号。RFY 使用 SDK 公共 fetcher 的 `CancelToken`
 和 `retryInvalidCsrf: false`，替代应用独立的 Dio/DTO 解析绕行。
 
-应用只暴露一个 **登录或创建账号** 操作，它打开内嵌登录界面：
-
-1. DAKit 创建一个 OAuth/PKCE 事务。
-2. DAViewer 以内嵌 WebView 加载官方登录页；Android 保留系统 WebView User-Agent，桌面平台使用桌面 User-Agent。
-3. 账号登录、注册、找回密码以及当前提供的全部服务商（DeviantArt、Google、Apple、Facebook）都由 DeviantArt 页面负责。应用内没有单独的「社交登录」路径。
-4. `dakit://oauth/callback` 在 WebView 内被拦截并完成同一事务。WebView 保留其 Cookie 与 CSRF token，因此这一次登录同时建立了后续个性化 `rfy` 信息流与合集适配器所需的网页会话，不再要求第二次登录。
-
-每次打开内嵌登录页都会取消上一次遗留的陈旧 OAuth 事务并新建 PKCE 事务，
-避免用户在“上一次登录已挂在 isLoggingIn”的状态下只刷新了网页 Cookie，
-随后官方 API 页面仍然显示未登录。
-
-应用不模拟服务商按钮点击、不内嵌密码表单、不从系统浏览器拷贝 Cookie。浏览器只收集挑战/锁定状态以解释恢复结果，不尝试绕过校验。Google、Apple、Facebook 仍可能展示账号选择或 CAPTCHA，须由用户完成。
+登录、注册、找回密码和可选服务商由 DeviantArt 官方页面提供。用 Google 注册的账号应继续选择 Google，仍可能遇到 403。
+内嵌登录时 Android 保留系统 WebView 的 User-Agent，桌面平台使用桌面 User-Agent。
+应用不模拟服务商按钮点击、不复制系统浏览器的 Cookie。账号选择和人机验证由用户在页面中完成。
 
 ## 会话角色
 
@@ -97,8 +89,6 @@ Secure/HttpOnly），而不是折叠成 `name→value` 表：同名的 `.deviant
 等待期间用户可以取消并重新打开。取消或开启新尝试都会清除待处理事务，避免过期回调吞掉后续登录。设置、代理、诊断、更新、关于、语言与外观在登录前均可达。
 
 只要应用进程存活，内存中的 PKCE 事务就是权威。它的安全存储副本只用于进程重启后恢复回调：写入、读取或清除该恢复副本失败，绝不能推翻仍在进行的授权结果。只有新 token 已安全存储，登录才被判定成功。
-
-`dakit` scheme 由内嵌 WebView 持有，它拦截 OAuth 回调且从不离开应用。只有在没有注册 WebView 监听器作为回退时，以及「内容设置」跳转 DeviantArt 浏览偏好时，才使用系统浏览器。
 
 ## 冷启动契约
 
@@ -152,8 +142,7 @@ headless 探测使用共享观察器的有界窗口，不再靠三次加载停�
 所有登录入口（首页、设置、每日精选、关注动态、收藏、通知）最终都进入同一个
 `AuthController` 登录事务：
 
-1. 打开登录页先终结上一次遗留的 OAuth 事务（`cancelLogin`），再新建 PKCE 事务，
-   防止旧的 `isLoggingIn`、Pending transaction 或回调阻塞新登录。
+1. 发起新授权时，`AuthController.retryLogin` 先取消遗留的 OAuth 事务，再新建 PKCE 事务。切换登录方式沿用尚未过期的事务。
 2. OAuth 回调/token 写入成功后，账号资料加载完成才把全局状态收敛为 `signedIn`。
 3. 网页 Cookie 由 `WebSessionVerifier` 读取 DeviantArt 首页进行服务端验证；
    只有 OAuth 与 Web Session 都满足契约，登录页才自动关闭。
@@ -206,7 +195,8 @@ token 与恢复存储使用 `DAViewer Account` Keychain 服务；更早的 ad-ho
 4. 冲突会在**写入任何 Cookie 之前**被拒绝。应用不把一个账号的会话叠加到另一个账号上。要切换账号需先登出。
 5. 注入完成后会从 Cookie 存储回读用户名。若 DeviantArt 不认可所声称的会话（Cookie 过期/无效），则恢复原有 Cookie，不持久化任何内容。
 
-导入校验通过后，快照会被持久化、网页会话状态被更新，并触发一次 CSRF 刷新，使网页适配器使用新会话。仅网页的导入会话（无 OAuth 账号）可驱动网页适配器与个性化信息流，但官方 API 功能仍需 OAuth 登录——官方 API 会话只能通过 OAuth/PKCE 流程建立。导入之后应用会再提供一次常规内嵌登录：DeviantArt 页面会识别导入的 Cookie，通常无需输入密码即可完成，用户也可以关闭该提示（网页功能继续可用；官方 API 功能在使用时再次要求登录）。
+导入校验通过后，应用持久化快照、更新网页会话状态并刷新 CSRF。仅导入网页会话即可使用网页适配器与个性化信息流。官方 API 仍需 OAuth/PKCE 授权。
+用户可以关闭导入后的授权提示。若要复用导入的 Cookie，在 Windows 和 Android 上选择「在应用内登录」。系统浏览器使用自己的 Cookie。
 
 `mature_content: true` 只是请求标记，DeviantArt 的账号浏览偏好仍具权威性；设置直接链接到官网浏览偏好，应用不绕过账号限制（用户侧说明见帮助中心[常见问题](help/faq.md)）。
 

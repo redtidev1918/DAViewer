@@ -1,22 +1,17 @@
 import 'dart:async';
 
-import 'package:dakit_api/dakit_api.dart' show PendingAuthorizationStore;
+import 'package:dakit_api/dakit_api.dart'
+    show PendingAuthorizationStore, PkceFlow;
 import 'package:dakit_core/dakit_core.dart';
+import 'package:dakit_flutter/dakit_flutter.dart' show SystemUriLauncher;
 
-import '../network/desktop_uri_launcher.dart';
 import '../diagnostics/app_logger.dart';
 
-/// Routes every DAKit OAuth transaction through the embedded WebView so a
-/// single login establishes both the deviantart.com web Cookie/CSRF session and
-/// the OAuth account — the user signs in once on the DeviantArt login page and
-/// gets both, regardless of which provider (DeviantArt / Google / Apple) they
-/// pick on that page.
-///
-/// An explicit browser handoff reuses the SDK request and callback listener.
-/// Its browser cookies are separate from the embedded Web Session.
+/// A single DAKit authorization may be opened in the system browser or
+/// the embedded WebView. Only the latter shares the app's web session.
 final class WebViewOAuthBridge implements ExternalUriLauncher {
   WebViewOAuthBridge({ExternalUriLauncher? fallback})
-    : _fallback = fallback ?? const DesktopUriLauncher();
+    : _fallback = fallback ?? const SystemUriLauncher();
 
   final ExternalUriLauncher _fallback;
   final StreamController<Uri> _launchController =
@@ -63,7 +58,7 @@ final class WebViewOAuthBridge implements ExternalUriLauncher {
     }
   }
 
-  /// Authorize URLs that should be loaded in the login WebView.
+  /// Original SDK requests for the active login screen.
   Stream<Uri> get launchRequests => _launchController.stream;
 
   /// Identifies the embedded launch that successfully received a callback,
@@ -105,7 +100,7 @@ final class WebViewOAuthBridge implements ExternalUriLauncher {
     final state = _pendingState;
     if (state == null ||
         !_matchesRedirect(uri) ||
-        uri.queryParameters['state'] != state) {
+        !PkceFlow.matchesState(uri, state)) {
       return false;
     }
     _pendingState = null;
@@ -154,7 +149,7 @@ final class WebViewOAuthBridge implements ExternalUriLauncher {
       _embeddedAuthorize = uri;
       AppLogger.instance.info(
         'oauthBridge',
-        'authorize dispatched target=embedded listener=true path=${uri.path}',
+        'authorize dispatched target=login_screen listener=true path=${uri.path}',
       );
       _launchController.add(uri);
     } else {
@@ -174,9 +169,8 @@ final class WebViewOAuthBridge implements ExternalUriLauncher {
   }
 }
 
-/// DAKit 1.2.0 selects the first URI matching the redirect before it validates
-/// state. Admit only the active launch (or matching persisted initial link)
-/// to that selection. DAKit still validates and exchanges the admitted URI.
+/// The SDK owns transaction validation and exchange. Use the same ownership
+/// check before the login UI can claim a callback or navigate home.
 final class _NativeCallbacks implements InitialCallbackUriSource {
   const _NativeCallbacks(this.bridge, this.native, this.pendingStore);
 
@@ -213,7 +207,7 @@ final class _NativeCallbacks implements InitialCallbackUriSource {
     final pending = await pendingStore.read();
     if (bridge._launchGeneration != generation ||
         pending == null ||
-        callback.queryParameters['state'] != pending.state) {
+        !PkceFlow.matchesState(callback, pending.state)) {
       return null;
     }
     return callback;

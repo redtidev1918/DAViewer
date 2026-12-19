@@ -7,14 +7,13 @@ description: Proxy implementation mechanics in DAViewer — priority chain, plat
 
 **Language / 语言:** [中文](/networking.md) · English
 
-The app proxy controls app traffic. External browsers use their own network configuration:
+The sign-in method determines which network settings apply to the authorization page.
 
-- **App traffic**: OAuth token exchange, API, images, video, downloads, and
-  the sign-in WebView, and hidden website adapters (see platform coverage below).
-- **System-browser traffic**: open-on-web links, mature-content preferences,
-  Android's **Use browser** action, and OAuth fallback when no WebView
-  listener is registered. Normal sign-in
-  takes place in the embedded WebView.
+- **App proxy** covers OAuth token exchange, API calls, media, downloads,
+  embedded sign-in, web-session verification and hidden website adapters.
+  Platform coverage is listed below.
+- **System browser** uses its own network configuration for **Use browser** on
+  Windows and Android, open-on-web links and mature-content preferences.
 
 The app can configure its own route but cannot silently reconfigure an external
 browser. UI and diagnostics must describe this boundary instead of promising
@@ -58,11 +57,11 @@ Diagnostics.
 | macOS 12/13 | dynamic App proxy | OS system proxy only | OS system proxy only |
 | Linux | not a current build target (no `linux/` platform directory; CI builds Android/macOS/Windows only) | — | — |
 
-On Windows, sign-in, hidden WebViews and cookie access share one WebView2
-environment. WebView2 follows Windows proxy settings. Only manual, environment
-variable and build-time overrides add `--proxy-server`. Sign-in waits for
-environment creation and offers Refresh on failure. All controllers sharing
-the data directory need consistent options and scheme registrations.
+On Windows, embedded sign-in, authorization popups, hidden WebViews and cookie
+access share one WebView2 environment. WebView2 follows Windows proxy settings.
+Only manual, environment variable and build-time overrides add `--proxy-server`.
+Embedded pages wait for the environment and offer Refresh on failure. Controllers
+sharing the data directory need consistent options and scheme registrations.
 
 ## Startup connectivity status
 
@@ -80,23 +79,26 @@ the same route.
 
 ## Sign-in recovery flow
 
-The login route starts with native UI. It exposes one official sign-in action,
-the current effective App route, proxy settings, a connectivity test, and public
-Settings/Diagnostics routes.
+On Windows and Android, signed-out users choose **Use browser** or
+**Sign in within the app** before the five-minute authorization timer starts. Switching
+methods before expiry reuses the current transaction. Refresh after expiry
+starts a new request. Settings, proxy tests and diagnostics remain available
+before sign-in.
 
-OAuth opens once in the app's embedded WebView, with the same proxy
-coverage as the hidden adapter. On macOS 12/13, both use only the system proxy. DeviantArt's page decides which account and provider controls are
-available. The user can close and reopen the login screen or cancel the pending
-PKCE transaction. On Windows, the ZIP build registers `dakit://oauth/callback`
-below `HKCU\Software\Classes\dakit` for the external-browser fallback and
-forwards a second-process activation to the running app.
+The primary **Use browser** action calls DAKit's `SystemUriLauncher`, which
+opens the system browser using `url_launcher`. The Windows ZIP build registers the
+protocol under `HKCU\Software\Classes\dakit`. A second process forwards
+`dakit://oauth/callback` to the original window, where `app_links` delivers it
+to DAKit. After exchanging the code, DAViewer creates the sign-in WebView and
+loads the DeviantArt home page to verify the same account's web session.
+**Sign in within the app** uses the WebView from the start.
 
-Provider and edge security checks can intentionally return HTTP 403, 429, or
-503 while presenting an interactive page. They are completed inside the embedded
-WebView. DAViewer neither labels those pages as an App connection failure nor
-attempts brittle DOM detection. If the WebView cannot reach the page, users fix
-the App route (proxy/VPN); the connectivity test checks the app HTTP route. On macOS 12/13, a successful
-HTTP test still requires checking that the system proxy covers the WebView.
+Providers may return HTTP 403, 429 or 503 with an interactive security check.
+Users complete the check in the current browser or WebView. Those status codes
+alone do not establish an app connection failure. The connectivity test only
+checks the app's HTTP route. For browser failures, check the browser's proxy
+or VPN. For embedded pages, check WebView coverage above, including the system
+proxy on macOS 12/13.
 
 ## Maintainer checks
 
@@ -105,13 +107,14 @@ Before a network or authentication release:
 1. verify direct, automatic, manual, environment, and clearing behavior;
 2. test `all_proxy=http://127.0.0.1:<port>` with working and stopped proxies;
 3. verify App connectivity copy does not claim to test an external browser;
-4. complete DeviantArt and available social-provider authorization in the
-   embedded WebView, including callback, close/reopen, cancel, and cold-start
-   callback;
-5. verify a provider challenge remains entirely in the interactive WebView and
-   the App keeps waiting without a false network verdict;
-6. verify successful authorization opens Home recommendations without another
-   login or web-session prompt;
+4. test browser and embedded authorization, including return to the original
+   window, switching methods, cancellation, close/reopen, refresh after expiry,
+   late callbacks and cold-start callbacks.
+5. verify both methods can display provider checks without reporting a false
+   network failure.
+6. check token exchange, same-account web-session verification and personalized
+   recommendations separately. Browser authorization with no in-app web session
+   should offer a way to verify the account inside the app.
 7. verify hidden public adapters can refresh anonymously and degrade without a
    login prompt;
 8. on Windows, verify protocol registration, process forwarding, and a moved

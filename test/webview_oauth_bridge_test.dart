@@ -96,6 +96,17 @@ void main() {
         },
       );
       expect(bridge.addCallback(callback(first), authorize: next), isFalse);
+      final ambiguous = config.redirectUri.replace(
+        queryParameters: {
+          'state': [
+            first.queryParameters['state']!,
+            next.queryParameters['state']!,
+          ],
+          'code': 'synthetic',
+        },
+      );
+      expect(bridge.addCallback(ambiguous, authorize: next), isFalse);
+      expect(bridge.canContinueInBrowser(next), isTrue);
       expect(bridge.addCallback(callback(next), authorize: next), isTrue);
       expect(await bridge.continueInBrowser(next), isFalse);
       await Future<void>.delayed(Duration.zero);
@@ -131,6 +142,13 @@ void main() {
       await store.write(pending);
       native.link = Uri.parse(
         'dakit://oauth/callback?state=old&code=synthetic-code',
+      );
+      expect(await source.initialUri(), isNull);
+      native.link = native.link!.replace(
+        queryParameters: {
+          'state': ['old', pending.state],
+          'code': 'synthetic-code',
+        },
       );
       expect(await source.initialUri(), isNull);
       native.link = native.link!.replace(

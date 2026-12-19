@@ -32,6 +32,17 @@ Never copy a fact into a second file when its authority lives elsewhere — link
 
 ## Permanent rules
 
+### Joint development with DAKit (2026-12-19)
+
+Treat [DAKit](https://github.com/redtidev1918/DAKit) as a maintained part of
+DAViewer. Before optimizing a feature, trace it through the resolved SDK
+version and check existing upstream capabilities and maintained open-source
+components. Follow the [joint workflow](docs/architecture.md#联合开发与验收).
+Record which repository owns the behavior. Reproduce SDK defects upstream
+and cover the host integration here. For a cross-repository change, record
+both revisions, the resolved dependency and the checks run in each repository.
+Keep candidate Git pins out of formal releases.
+
 ### Local file inspection
 
 Prefer FastCtx `inspect_local_file`, `grep`, and `glob` for local inspection when that MCP server is available in the session.

@@ -9,19 +9,18 @@ description: 怎么登录、为什么会提示登录失效、如何重新登录�
 
 ## 怎么登录？
 
-点应用右上角的 **登录** 按钮（未登录时才会显示），在内置打开的 DeviantArt 官方页面里完成登录。
+未登录时，点右上角的 **登录**。Windows 和 Android 会先让你选择登录方式，选好后才开始计算 5 分钟的授权时限。macOS 直接打开应用内登录页。
 
-- 一切登录、注册、找回密码和第三方登录（Google、Apple 等）都在这个官方页面完成，DAViewer 不单独做「社交登录」。
-- 出现人机验证（验证码）时按页面提示完成，应用会一直等你。
-- 账号授权与「推荐」所需的网页会话分别验证。应用内登录通常可以一次完成两项。
+- **浏览器授权**（首选）会在系统浏览器打开 DeviantArt 官方页面。请保留 DAViewer 登录页。Windows 提示「打开 DA Viewer」时选「打开」。如果系统询问打开哪个应用，请选择发起授权的 DAViewer，回到原窗口。
+- **在应用内登录** 会直接在 DAViewer 中打开官方页面。这里可以使用应用已有的网页登录状态。
 
-### Windows 或 Android 上第三方登录卡住怎么办？
+授权未过期时，可从浏览器切回应用内继续，或从应用内改用浏览器。切换方式不会延长时限。授权超时后点 **刷新** 开始新的授权。
 
-在应用内使用 Google 登录可能失败。已有 DeviantArt 账号可以先点页面上的 **Log In**。如果验证后回到原表单，点顶部的 **浏览器授权**，在系统浏览器的 DeviantArt 官方页面继续。请保留应用内登录页。Windows 提示「打开 DA Viewer」时选「打开」。如果系统询问打开哪个应用，请选择刚才发起授权的 DAViewer。
+浏览器的 Cookie 不会复制到应用。授权返回后，DAViewer 会在应用内打开 DeviantArt 首页，检查「推荐」所需的网页登录状态。如果提示 **验证网页会话**，请在应用内用同一个账号完成验证。
 
-浏览器的 Cookie 不会复制到应用。如果返回后提示 **验证网页会话**，请在应用内用同一个账号完成验证。
+### Google 登录后又回到表单怎么办？
 
-用 Google 注册的账号仍需选择 Google。如果在系统浏览器也反复回到表单，可先从 [DeviantArt 登录页](https://www.deviantart.com/users/login) 直接确认能否登录，再回到应用发起授权。详见 [DeviantArt 登录帮助](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in)。
+用 Google 注册的账号请继续选择 Google，并按页面提示完成验证。Google 登录仍可能遇到 403。如果反复回到表单，可先从 [DeviantArt 登录页](https://www.deviantart.com/users/login) 确认能否直接登录，再回到应用发起授权。详见 [DeviantArt 登录帮助](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in)。
 
 ## 登录成功后，推荐页面为什么还是空白？
 
@@ -54,7 +53,7 @@ Cookie 是什么？可以理解为「网站的登录凭证」，DAViewer 用它�
 
 - **查看/复制**：页面会显示当前 Cookie（JSON 格式），点「复制 Cookie（JSON）」复制到剪贴板，可保存备用。
 - **导入**：点「导入 Cookie」，支持三种格式——应用导出的 JSON、浏览器扩展导出的 Cookie 数组、`name=value; name=value` 形式的请求头文本。
-- 导入的 Cookie 必须属于**当前登录的同一个账号**，匿名或账号不匹配都会被拒绝；导入成功后应用可能请求一次免密确认，可以直接关掉。
+- 已登录时，导入的 Cookie 必须属于**同一个账号**。匿名或账号不匹配的 Cookie 会被拒绝。如果导入后提示授权，可以先关闭提示。要使用导入的 Cookie 完成授权，请选 **在应用内登录**。
 
 ## 成人内容设置
 

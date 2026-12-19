@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SDK_SHA: f489f529d7d103eaec27bb4dcc4dec53b134e0a6
+  SDK_SHA: 5bf4aab34fa45b73dee1bfc90957b5c84e966460
   FLUTTER_VERSION: 3.47.1
 
 jobs:
@@ -38,7 +38,7 @@ jobs:
           repository: redtidev1918/DAKit
           ref: ${{ env.SDK_SHA }}
           path: .joint-sdk
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
@@ -98,7 +98,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true

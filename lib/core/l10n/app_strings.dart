@@ -183,8 +183,11 @@ final class AppStrings {
       ? '官方授权已返回，但系统无法安全保存登录。请重新启动 DAViewer 后再试，这不是账号或网络错误。'
       : 'Authorization returned, but the system could not securely save the session. Restart DAViewer and try again; this is not an account or network error.';
   String get loginCallbackTimeout => _lang == AppLanguage.zh
-      ? '没有收到登录回传。请稍后重新尝试。'
-      : 'No sign-in callback arrived. Try again shortly.';
+      ? '授权已超时。请点右上角的刷新按钮，重新开始登录。'
+      : 'Authorization timed out. Select Refresh at the top right to start again.';
+  String get loginAccountTimeout => _lang == AppLanguage.zh
+      ? '授权成功，读取账号资料超时。请点刷新重试。'
+      : 'Authorized, but loading your profile timed out. Select Refresh to try again.';
   String get loginBrowserOpenFailed => _lang == AppLanguage.zh
       ? '无法打开官方登录页。请检查网络后重试。'
       : 'Could not open the official sign-in page. Check the network and try again.';
@@ -199,6 +202,14 @@ final class AppStrings {
       : 'Keep this page open and finish authorization in your browser. If prompted to open DA Viewer, choose Open.';
   String get authorizeInBrowser =>
       _lang == AppLanguage.zh ? '浏览器授权' : 'Use browser';
+  String get loginMethodHint => _lang == AppLanguage.zh
+      ? '建议使用系统浏览器。用 Google 注册的账号，请在 DeviantArt 选择 Google 登录。'
+      : 'We recommend your system browser. If you signed up with Google, choose Google on DeviantArt.';
+  String get loginBrowserSessionHint => _lang == AppLanguage.zh
+      ? 'Google 登录仍可能失败或遇到 403。授权后，个性化推荐可能需要在应用内验证同一账号。'
+      : 'Google sign-in may still fail or return 403. Personalized recommendations may require verifying the same account in the app.';
+  String get loginEmbedded =>
+      _lang == AppLanguage.zh ? '在应用内登录' : 'Sign in within the app';
   String get browserAuthorizationFailed => _lang == AppLanguage.zh
       ? '无法打开系统浏览器。请检查默认浏览器后重试，或继续在此登录。'
       : 'Could not open your browser. Check your default browser and retry, or continue signing in here.';

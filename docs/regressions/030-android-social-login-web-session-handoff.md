@@ -9,6 +9,19 @@
 
 ## Android browser recovery candidate, 2026-12-19
 
+The latest isolated debug APK `reg030-074-browser4` is ARM64 only,
+`app.daviewer.reg030`, 0.7.4+243. APK SHA-256
+`54a45eee4b5a7d30d73c78ff23d1b35702f73bf53d02f2ca7ac25586eb296906`.
+Its signing certificate matches the earlier candidates. All 136 Dart
+sources and the lockfile matched the build inputs. The package contains
+13 registered plugins, the callback intent and the exact SDK coordinator,
+PKCE and Dart OAuth grant sources documented in
+[the joint test record](031-windows-login.md#browser-first-candidate).
+The Android widget test exercises direct browser authorization before
+WebView creation, one native return and a same-account web check.
+ADB listed no devices. No install, real login, 403 comparison, personalized
+feed or force-stop recovery was verified on Android.
+
 **Partial.** The original report shows provider redirects ending in a cancelled
 transaction. The later 403 evidence comes from the separate 2026-12-10
 device run below. A shared cause has not been established.

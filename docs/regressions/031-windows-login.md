@@ -7,6 +7,44 @@ WebView2 159.0.4402.55. Local baseline `67bffb5` has identical app and runner
 sources and dependency lockfile. Tests below isolate the mechanisms. A
 packaged, authenticated run on the affected machine remains outstanding.
 
+## Browser-first candidate
+
+On 2026-12-19 the owner identified the stalled control as **Log In** on
+the embedded DeviantArt page in Windows candidate 3. At 16:17:27 local
+time, Refresh after the previous timeout reloaded the page and started
+another authorization. At 16:17:46 the last main-frame navigation to
+`/oauth2/authorize` reported `CONNECTION_ABORTED` with a previous source.
+No accepted callback followed. At 16:22:27 the authorization timed out.
+The screenshot showed both a page-load error and an unfinished login.
+This does not identify a password error or establish an HTTP 403.
+
+Candidate 5 uses [DAKit #54](https://github.com/redtidev1918/DAKit/pull/54)
+at `5bf4aab34fa45b73dee1bfc90957b5c84e966460` and Dart `oauth2` 2.0.5.
+The SDK test workspace also tested 2.0.3. The client uses the SDK's
+system launcher and `app_links`. The initial choice starts no authorization
+clock. The browser path can complete OAuth without opening a login WebView.
+Once DAKit accepts the login, the app samples the home page in its own
+WebView. Browser cookies stay separate.
+
+Regressions reproduced a race between the app timeout and the SDK's
+single-flight operation, a second click reloading the previous document,
+and a lost logout-marker update on cold return. DAKit now owns the
+five-minute callback deadline. Both layers check the unique transaction
+state before consumption. A matching provider denial remains terminal.
+Refresh after expiry starts one fresh grant. Closing the owning route
+during persistence cancels the launch. A stale page cannot cancel a
+newer owner. Tests cover browser-first, embedded fallback, delayed returns,
+one exchange, one home load, account-bound cookie persistence, one
+personalized request and a second startup after simulated cold return.
+
+The Windows x64 local candidate uses diagnostic revision
+`a95c3d2-win031-r5-0b58af9d186e` (base and build-input fingerprint).
+ZIP SHA-256 `ccb93a57fd86cc0ba0d1a7205d140b2a863c153dbc3b88e55214c5132fbb4294`.
+All 24 extracted files matched. The system proxy was enabled. At 16:44:30
+the login route opened with the protocol registered to this binary and no
+automatic grant. Real provider acceptance, return to the original window,
+cookie persistence, personalized content and relaunch remain unverified.
+
 ## Local candidate run
 
 On 2026-12-19, `0.7.4-win-login.1` used the local Windows snapshot before

@@ -6,7 +6,7 @@ DAViewer is a DeviantArt client built on [DAKit](https://github.com/redtidev1918
 
 Search existing [issues](https://github.com/redtidev1918/DAViewer/issues) and pull requests. Report security issues through [SECURITY.md](SECURITY.md).
 
-DAKit owns OAuth, official API mapping, domain models, transfers, and generic private-protocol parsing in `dakit_web`. DAViewer owns WebView sessions, source selection, caching, navigation, and presentation. For an SDK change, submit it upstream and publish the package before updating this app's dependency. See [Architecture](docs/en/architecture.md).
+Check the resolved DAKit source before changing DAViewer. Reuse maintained components, reproduce SDK defects upstream and test the app against the exact candidate commit. Switch back to the published package and retest before a formal release. See [Joint development and acceptance](docs/en/architecture.md#joint-development-and-acceptance).
 
 ## Development setup
 

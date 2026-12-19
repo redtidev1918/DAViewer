@@ -1,9 +1,39 @@
+import 'dart:async';
+
 import 'package:dakit_core/dakit_core.dart';
 import 'package:daviewer/core/diagnostics/error_text.dart';
 import 'package:daviewer/core/l10n/app_strings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('app deadline points to Refresh without exposing timeout details', () {
+    final timeout = TimeoutException('internal');
+    expect(friendlyLoginErrorMessage(timeout, AppStrings.zh), contains('刷新'));
+    expect(
+      friendlyLoginErrorMessage(timeout, AppStrings.en),
+      contains('Refresh'),
+    );
+  });
+
+  test('SDK callback expiry explains how to restart in both languages', () {
+    const timeout = DAKitException(
+      kind: DAKitFailureKind.authentication,
+      code: 'oauth.callback.timeout',
+      message: 'Internal callback failure',
+    );
+    expect(friendlyLoginErrorMessage(timeout, AppStrings.zh), contains('刷新'));
+    expect(
+      friendlyLoginErrorMessage(timeout, AppStrings.en),
+      contains('Refresh'),
+    );
+    const expired = DAKitException(
+      kind: DAKitFailureKind.authentication,
+      code: 'oauth.callback.expired',
+      message: 'Internal expiry',
+    );
+    expect(friendlyLoginErrorMessage(expired, AppStrings.zh), contains('刷新'));
+  });
+
   test('pending storage errors never expose implementation text', () {
     const error = DAKitException(
       kind: DAKitFailureKind.storage,

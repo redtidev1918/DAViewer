@@ -2,6 +2,12 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-19 DAKit 与 DAViewer 联合登录候选
+
+- 沿用 `codex/windows-login-recovery`。已将负责人要求写入 [D-0002](DECISIONS.md)、仓库入口、本机项目偏好和[联合开发与验收](../docs/architecture.md#联合开发与验收)。SDK 入口为 [DAKit #54](https://github.com/redtidev1918/DAKit/pull/54)，客户端为 [DAViewer #166](https://github.com/redtidev1918/DAViewer/pull/166)。应用锁文件和联合 CI 选择相同 SDK 提交。依赖覆盖仅限联测。
+- **Code Verified**。SDK 工作区格式、分析、定向 28 项和完整 273 项通过。应用定向 238 项通过，分析发现两处缺少大括号，修正后格式检查 255 文件、分析及完整 692 项通过。联合 CI 信任条件测试和文档站构建通过。Windows 系统代理下已打开第五版，Android browser4 无连接设备。产物与实测边界见 [REG-031](../docs/regressions/031-windows-login.md#browser-first-candidate) 与 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
+- 提交包含登录代码、测试、锁文件、联合工作流与文档。不含本机配置、凭据或二进制。SDK 预演初次因 Windows 缺少 unzip 失败，跟进 [Actions](https://github.com/redtidev1918/DAKit/actions/runs/50466216616)。未完成真实 Google 登录、原窗口有效回调、推荐和重启验收，未安装 Android，未合并或发布。下一步只核对当前候选的脱敏事件和同账号验证结果，正式发布前切回 pub.dev 并复验。
+
 ### 2026-12-19 Windows 退出与授权回传、Android 浏览器授权同步
 
 - 在 `codex/windows-login-recovery` 原工作树继续。处理 Windows 原生权限空响应与退出崩溃，保留授权弹窗，补上 Windows 和 Android 的浏览器授权提示，以及 Windows 登出后环境创建失败的回归。见 [REG-031](../docs/regressions/031-windows-login.md) 和 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。

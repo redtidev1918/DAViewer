@@ -82,6 +82,7 @@ final class _LifecyclePlatform extends InAppWebViewPlatform {
 
   int controllerCreateCalls = 0;
   int reloadCalls = 0;
+  bool webViewLoading = false;
   InAppWebViewController? controller;
   PlatformInAppWebViewWidgetCreationParams? params;
   InAppWebViewController? popupController;
@@ -147,13 +148,21 @@ final class _LoginTokens implements TokenStore {
 }
 
 final class _LoginPending implements PendingAuthorizationStore {
+  _LoginPending({this.writeGate});
+
+  final Future<void>? writeGate;
+  bool writeStarted = false;
   PendingAuthorization? value;
   @override
   Future<void> clear() async => value = null;
   @override
   Future<PendingAuthorization?> read() async => value;
   @override
-  Future<void> write(PendingAuthorization pending) async => value = pending;
+  Future<void> write(PendingAuthorization pending) async {
+    writeStarted = true;
+    if (writeGate != null) await writeGate;
+    value = pending;
+  }
 }
 
 final class _LoginEndpoint implements OAuthEndpoint {
@@ -349,6 +358,9 @@ final class _LifecycleController extends PlatformInAppWebViewController {
   Future<WebUri?> getUrl() async => platform.url;
 
   @override
+  Future<bool> isLoading() async => platform.webViewLoading;
+
+  @override
   Future<String?> getHtml() async => '<html></html>';
 
   @override
@@ -394,20 +406,34 @@ Future<void> _expectWindowsPermissionDenied(
   expect(response.resources, isEmpty);
 }
 
+Uri _loginCallback(Uri authorize) => Uri(
+  scheme: 'dakit',
+  host: 'oauth',
+  path: '/callback',
+  queryParameters: {
+    'state': authorize.queryParameters['state']!,
+    'code': 'synthetic-code',
+  },
+);
+
 void registerLogoutLoginTest(String failure) {
+  final cancelBeforeLaunch = failure == 'windows_cancel_before_launch';
+  final browserFirst =
+      failure == 'windows_browser_first' || failure == 'android_browser_first';
+  final switchToEmbedded = failure == 'windows_browser_to_embedded';
+  final windowsTimeout = failure.startsWith('windows_timeout');
+  final windowsNavigation = failure == 'windows_navigation';
   final windowsPopup = failure == 'windows_popup';
   final windowsBrowser = failure == 'windows_browser';
   final popupCallback = failure == 'popup' || windowsPopup;
-  final windows =
-      failure == 'windows' ||
-      failure == 'windows_retry' ||
-      windowsPopup ||
-      windowsBrowser;
+  final windows = failure.startsWith('windows');
   final androidBrowser = failure == 'android_browser';
   final browserHandoff = androidBrowser || windowsBrowser;
   final browserPlatform = windows ? 'windows' : 'android';
   testWidgets(
-    'explicit logout then PKCE login restores account, closes and owns one RFY: $failure',
+    cancelBeforeLaunch
+        ? 'closing the login page during a pending PKCE write cancels browser launch'
+        : 'explicit logout then PKCE login restores account, closes and owns one RFY: $failure',
     (tester) async {
       final directory = (await tester.runAsync(
         () => Directory.systemTemp.createTemp('daviewer-login-'),
@@ -433,10 +459,12 @@ void registerLogoutLoginTest(String failure) {
       final browser = _SystemBrowser(failFirst: androidBrowser);
       final bridge = WebViewOAuthBridge(fallback: browser);
       final native = _LoginNativeCallbacks();
-      final pendingStore = _LoginPending();
+      final pendingWrite = cancelBeforeLaunch ? Completer<void>() : null;
+      final pendingStore = _LoginPending(writeGate: pendingWrite?.future);
       final tokens = _LoginTokens();
       final endpoint = _LoginEndpoint();
       final oauth = DAKitOAuthClient(
+        timeout: const Duration(minutes: 5),
         config: OAuthConfig(
           clientId: 'synthetic-client',
           redirectUri: Uri.parse('dakit://oauth/callback'),
@@ -480,6 +508,9 @@ void registerLogoutLoginTest(String failure) {
       final history = Zone.root.run(
         () => LoginHistoryStore(directory: () async => directory),
       );
+      final sessionStore = WebSessionStore(
+        directoryFactory: () async => directory,
+      );
       final container = ProviderContainer(
         overrides: [
           runtimeProvider.overrideWithValue(runtime),
@@ -487,7 +518,7 @@ void registerLogoutLoginTest(String failure) {
           webSessionControllerProvider.overrideWith(
             (ref) => WebSessionController(
               ref,
-              store: WebSessionStore(directoryFactory: () async => directory),
+              store: sessionStore,
               cookieManager: () => cookies,
             ),
           ),
@@ -539,14 +570,14 @@ void registerLogoutLoginTest(String failure) {
         ..failAuthorize = failure == 'authorize'
         ..failHome = failure == 'home';
       InAppWebViewPlatform.instance = platform;
-      if (windows && failure != 'windows_retry') {
+      if (windows && !cancelBeforeLaunch && failure != 'windows_retry') {
         // Runtime preparation can still be pending after the startup budget.
         unawaited(manager!.prepare());
       } else if (failure == 'windows_retry') {
         platform.environment.failFirst = true;
       }
       final navigator = GlobalKey<NavigatorState>();
-      if (androidBrowser) {
+      if (androidBrowser || failure == 'android_browser_first') {
         await tester.binding.setSurfaceSize(const Size(360, 720));
         addTearDown(() => tester.binding.setSurfaceSize(null));
       }
@@ -565,6 +596,98 @@ void registerLogoutLoginTest(String failure) {
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 350));
+      final useBrowser = find.byKey(const ValueKey('login-use-browser'));
+      final useEmbedded = find.byKey(const ValueKey('login-use-embedded'));
+      expect(useBrowser, findsOneWidget);
+      expect(useEmbedded, findsOneWidget);
+      expect(platform.controllerCreateCalls, 0);
+      expect(oauth.isAuthorizing, isFalse);
+      expect(pendingStore.value, isNull);
+      expect(browser.requests, isEmpty);
+      if (pendingWrite != null) {
+        await tester.tap(useBrowser);
+        for (var i = 0; i < 100 && !pendingStore.writeStarted; i++) {
+          await tester.pump(const Duration(milliseconds: 5));
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+        }
+        expect(pendingStore.writeStarted, isTrue);
+        expect(oauth.isAuthorizing, isTrue);
+        expect(browser.requests, isEmpty);
+        navigator.currentState!.pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(WebLoginScreen), findsNothing);
+        pendingWrite.complete();
+        // The bridge will use the OS launcher if the listener has gone
+        // away. Advance past its grace period without starting another login.
+        for (var i = 0; i < 100 && auth.state.isLoggingIn; i++) {
+          await tester.pump(const Duration(milliseconds: 10));
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+        }
+        await tester.pump(const Duration(seconds: 1));
+        expect(oauth.isAuthorizing, isFalse);
+        expect(auth.state.isLoggingIn, isFalse);
+        expect(auth.state.oauthSignedIn, isFalse);
+        expect(pendingStore.value, isNull);
+        expect(browser.requests, isEmpty);
+        expect(platform.controllerCreateCalls, 0);
+        expect(endpoint.exchanges, 0);
+        return;
+      }
+      if (browserFirst || switchToEmbedded) {
+        await tester.tap(useBrowser);
+        for (var i = 0; i < 100 && browser.requests.isEmpty; i++) {
+          await tester.pump(const Duration(milliseconds: 5));
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+        }
+        expect(browser.requests.length, 1);
+        final request = browser.requests.single;
+        expect(request.origin, 'https://www.deviantart.com');
+        expect(request.path, '/oauth2/authorize');
+        expect(request.queryParameters['code_challenge'], isNotEmpty);
+        expect(request.queryParameters['state'], pendingStore.value!.state);
+        browser.opened.complete();
+        await tester.pump();
+        await tester.pump();
+        expect(platform.controllerCreateCalls, 0);
+        expect(platform.launches, isEmpty);
+        expect(endpoint.exchanges, 0);
+        expect(useEmbedded, findsOneWidget);
+        if (browserFirst) {
+          final callback = _loginCallback(request);
+          native.events.add(
+            callback.replace(
+              queryParameters: {
+                ...callback.queryParameters,
+                'state': 'synthetic-old-transaction',
+              },
+            ),
+          );
+          await tester.pump();
+          expect(platform.controllerCreateCalls, 0);
+          expect(endpoint.exchanges, 0);
+          native.events.add(callback);
+          for (var i = 0; i < 100 && auth.state.account == null; i++) {
+            await tester.pump(const Duration(milliseconds: 5));
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 5)),
+            );
+          }
+          expect(endpoint.exchanges, 1);
+          expect(auth.state.oauthSignedIn, isTrue);
+        } else {
+          await tester.tap(useEmbedded);
+        }
+      } else {
+        await tester.tap(useEmbedded);
+      }
+      await tester.pump();
       await tester.pump();
       if (windows) {
         // Logout queued native cookie work in the real I/O zone. Wait for
@@ -634,14 +757,164 @@ void registerLogoutLoginTest(String failure) {
         await tester.pump();
       }
       expect(platform.launches, hasLength(1));
-      final authorize = platform.launches.single;
+      final hints = strings(container.read(appLanguageProvider));
+      if (windowsTimeout || windowsNavigation) {
+        // REG-031, Windows candidate R3, 2026-12-19. Refresh after the
+        // authorization deadline must never reload the expired page first.
+        final original = platform.launches.single;
+        final expired = WebUri(original.toString());
+        final main = platform.controller!;
+        final params = platform.params!;
+        params.onLoadStart!(main, expired);
+        void abortOldLoad() {
+          params.onReceivedError!(
+            main,
+            WebResourceRequest(url: expired, isForMainFrame: true),
+            WebResourceError(
+              type: WebResourceErrorType.CONNECTION_ABORTED,
+              description: 'CONNECTION_ABORTED',
+            ),
+          );
+        }
+
+        if (windowsNavigation || failure == 'windows_timeout_error') {
+          abortOldLoad();
+          await tester.pump();
+          await tester.pump();
+          expect(find.text(hints.loginBrowserOpenFailed), findsOneWidget);
+        }
+        if (windowsNavigation) {
+          // A new main-frame navigation supersedes an earlier failure.
+          // Its UI and observation window must survive late old events.
+          final current = WebUri('https://www.deviantart.com/join');
+          platform.webViewLoading = true;
+          platform.url = current;
+          params.onLoadStart!(main, current);
+          abortOldLoad();
+          params.onLoadStop!(main, expired);
+          await tester.pump();
+          await tester.pump();
+          expect(find.text(hints.loginBrowserOpenFailed), findsNothing);
+          expect(find.byType(LinearProgressIndicator), findsOneWidget);
+          platform.webViewLoading = false;
+          params.onLoadStop!(main, current);
+          await tester.pump();
+          expect(find.byType(LinearProgressIndicator), findsNothing);
+        } else {
+          if (failure == 'windows_timeout_popup') {
+            expect(
+              await params.onCreateWindow!(
+                main,
+                CreateWindowAction(
+                  request: URLRequest(url: WebUri('about:blank')),
+                  isForMainFrame: true,
+                  hasGesture: true,
+                  windowId: 75,
+                ),
+              ),
+              isTrue,
+            );
+            await tester.pump();
+            expect(
+              find.byKey(const ValueKey('web-login-popup-75')),
+              findsOneWidget,
+            );
+          }
+          await tester.pump(const Duration(minutes: 5, seconds: 1));
+          // Let the SDK finish cancelling both callback subscriptions. Tap
+          // immediately when the timeout first becomes visible to the user.
+          for (var i = 0; i < 100 && auth.state.isLoggingIn; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 5)),
+            );
+            await tester.pump();
+          }
+          await tester.pump();
+          expect(auth.state.isLoggingIn, isFalse);
+          expect(
+            auth.state.error,
+            isA<DAKitException>().having(
+              (error) => error.code,
+              'code',
+              'oauth.callback.timeout',
+            ),
+          );
+          expect(oauth.isAuthorizing, isFalse);
+          expect(bridge.canContinueInBrowser(original), isFalse);
+          expect(find.text(hints.loginCallbackTimeout), findsOneWidget);
+          expect(find.text(hints.loginBrowserOpenFailed), findsNothing);
+          expect(find.byType(LinearProgressIndicator), findsNothing);
+          final refresh = find.descendant(
+            of: find.byType(AppBar),
+            matching: find.byIcon(Icons.refresh),
+          );
+          await tester.tap(refresh);
+          await tester.tap(refresh);
+          await tester.pump();
+          expect(platform.reloadCalls, 0);
+          for (var i = 0; i < 100 && platform.launches.length < 2; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 5)),
+            );
+            await tester.pump();
+          }
+          expect(platform.launches.length, 2);
+          final current = platform.launches.last;
+          for (final key in ['state', 'code_challenge']) {
+            expect(current.queryParameters[key], isNotEmpty);
+            expect(
+              current.queryParameters[key] != original.queryParameters[key],
+              isTrue,
+              reason: 'Refresh must start a new PKCE transaction',
+            );
+          }
+          expect(
+            find.byKey(const ValueKey('web-login-popup-75')),
+            findsNothing,
+          );
+          expect(find.text(hints.loginBrowserOpenFailed), findsNothing);
+          final oldCallback = Uri.parse('dakit://oauth/callback').replace(
+            queryParameters: {
+              'state': original.queryParameters['state']!,
+              'code': 'expired-code',
+            },
+          );
+          native.events.add(oldCallback);
+          params.onUpdateVisitedHistory!(
+            main,
+            WebUri(oldCallback.toString()),
+            false,
+          );
+          await tester.pump();
+          expect(endpoint.exchanges, 0);
+          expect(platform.launches, [original, current]);
+          expect(platform.controller, same(main));
+        }
+      }
+      final authorize = browserFirst
+          ? browser.requests.single
+          : platform.launches.last;
+      if (browserFirst) {
+        expect(platform.controllerCreateCalls, 1);
+        expect(platform.params!.initialUrlRequest, isNull);
+        expect(
+          platform.launches.single.toString(),
+          'https://www.deviantart.com/',
+        );
+        final main = platform.controller!;
+        platform.params!.onLoadStart!(main, platform.url);
+        platform.params!.onLoadStop!(main, platform.url);
+        await tester.pump();
+      }
+      if (switchToEmbedded) {
+        expect(platform.launches.single, browser.requests.single);
+      }
       expect(authorize.path, '/oauth2/authorize');
       expect(
         platform.params!.initialSettings!.useShouldOverrideUrlLoading,
         !windows,
       );
-      final hints = strings(container.read(appLanguageProvider));
-      if (windows || androidBrowser) {
+      if ((windows || androidBrowser) && !browserFirst && !switchToEmbedded) {
         expect(find.text(hints.googleLoginWarning), findsOneWidget);
       }
       if (windows) {
@@ -651,9 +924,12 @@ void registerLogoutLoginTest(String failure) {
         );
         expect(
           find.byKey(const ValueKey('windows-browser-login')),
-          findsOneWidget,
+          browserFirst ? findsNothing : findsOneWidget,
         );
-        expect(browser.requests, isEmpty);
+        expect(
+          browser.requests.length,
+          browserFirst || switchToEmbedded ? 1 : 0,
+        );
         await _expectWindowsPermissionDenied(
           platform.params!,
           platform.controller!,
@@ -665,15 +941,7 @@ void registerLogoutLoginTest(String failure) {
         expect(registration.treatAsSecure, isNot(isTrue));
         expect(registration.allowedOrigins, isNull);
       }
-      final callback = Uri(
-        scheme: 'dakit',
-        host: 'oauth',
-        path: '/callback',
-        queryParameters: {
-          'state': authorize.queryParameters['state']!,
-          'code': 'synthetic-code',
-        },
-      );
+      final callback = _loginCallback(authorize);
       if (androidBrowser) {
         // REG-030, Android device 2026-12-10. The primary DeviantArt frame
         // reported an HTTP 403 XHR after the Google child closed.
@@ -870,8 +1138,43 @@ void registerLogoutLoginTest(String failure) {
         );
         expect(endpoint.exchanges, 0);
         expect(platform.launches, hasLength(1));
+        // REG-031, 2026-12-19 16:17:46. NavigationCompleted used the
+        // preceding HTTP source when /oauth2/authorize was aborted.
+        // Only a terminal failure of the current navigation may stop the UI.
+        final source = WebUri('https://www.deviantart.com/join');
+        platform.url = source;
+        params.onLoadStart!(controller, previous);
+        void aborted() => params.onReceivedError!(
+          controller,
+          WebResourceRequest(url: source, isForMainFrame: true),
+          WebResourceError(
+            type: WebResourceErrorType.CONNECTION_ABORTED,
+            description: 'CONNECTION_ABORTED',
+          ),
+        );
+        platform.webViewLoading = true;
+        aborted();
+        await tester.pump();
+        expect(find.text(hints.loginBrowserOpenFailed), findsNothing);
+        platform.webViewLoading = false;
+        aborted();
+        params.onLoadStart!(controller, previous);
+        await tester.pump();
+        expect(find.text(hints.loginBrowserOpenFailed), findsNothing);
+        aborted();
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(hints.loginBrowserOpenFailed), findsOneWidget);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(platform.launches, [authorize]);
+        expect(endpoint.exchanges, 0);
+        params.onLoadStart!(controller, previous);
+        await tester.pump();
+        expect(find.text(hints.loginBrowserOpenFailed), findsNothing);
+        platform.url = previous;
       }
       await tester.runAsync(() async {
+        if (browserFirst) return;
         final controller = popupCallback
             ? platform.popupController!
             : platform.controller!;
@@ -888,7 +1191,11 @@ void registerLogoutLoginTest(String failure) {
           false,
         );
         native.events.add(stale);
-        expect(platform.launches.map((uri) => uri.path), ['/oauth2/authorize']);
+        final authorizePaths = [
+          if (windowsTimeout) '/oauth2/authorize',
+          '/oauth2/authorize',
+        ];
+        expect(platform.launches.map((uri) => uri.path), authorizePaths);
         final subframePolicy = await params.shouldOverrideUrlLoading!(
           controller,
           NavigationAction(
@@ -897,7 +1204,7 @@ void registerLogoutLoginTest(String failure) {
           ),
         );
         expect(subframePolicy, NavigationActionPolicy.CANCEL);
-        expect(platform.launches.map((uri) => uri.path), ['/oauth2/authorize']);
+        expect(platform.launches.map((uri) => uri.path), authorizePaths);
         final url = WebUri(callback.toString());
         if (failure == 'native_callback' ||
             failure == 'windows_retry' ||
@@ -938,7 +1245,7 @@ void registerLogoutLoginTest(String failure) {
       expect(auth.state.account?.username, 'artist');
       expect(auth.state.oauthSignedIn, isTrue);
       native.events.add(callback);
-      if (windowsBrowser) {
+      if (windowsBrowser || browserFirst) {
         // A late duplicate from the embedded page must not trigger another
         // exchange or a second navigation back to the DeviantArt homepage.
         platform.params!.onLoadStart!(
@@ -950,7 +1257,7 @@ void registerLogoutLoginTest(String failure) {
       if (popupCallback || browserHandoff) {
         expect(find.byKey(const ValueKey('web-login-popup-73')), findsNothing);
       }
-      if (browserHandoff) {
+      if (browserHandoff || browserFirst) {
         expect(
           find.byKey(ValueKey('$browserPlatform-browser-login')),
           findsNothing,
@@ -965,7 +1272,7 @@ void registerLogoutLoginTest(String failure) {
         await tester.tap(find.byKey(ValueKey('$browserPlatform-verify-web')));
         await tester.pump();
         expect(platform.launches.map((u) => u.path), [
-          '/oauth2/authorize',
+          if (!browserFirst) '/oauth2/authorize',
           '/',
           '/users/login',
         ]);
@@ -984,7 +1291,9 @@ void registerLogoutLoginTest(String failure) {
         await tester.pump();
         expect(platform.controller, same(opener));
         expect(endpoint.exchanges, 1);
-        if (windowsBrowser) expect(browser.requests, [authorize]);
+        if (windowsBrowser || browserFirst) {
+          expect(browser.requests, [authorize]);
+        }
       }
       expect(
         platform.launches.where((uri) => uri.path == '/'),
@@ -1158,6 +1467,14 @@ void registerLogoutLoginTest(String failure) {
         container.read(webSessionStatusProvider).state,
         WebSessionStatusState.healthy,
       );
+      // Read back the persisted identity in the real I/O zone. The store's
+      // static queue must outlive this widget test's fake clock when several
+      // login scenarios share an isolate.
+      await _runWithWidgetMicrotasks(tester, () async {
+        final saved = await sessionStore.read();
+        expect(saved['username'], 'artist');
+        expect(saved['cookies'], isNotEmpty);
+      });
       container.read(personalizedFeedProvider.notifier);
       for (
         var i = 0;
@@ -1185,13 +1502,21 @@ void registerLogoutLoginTest(String failure) {
       );
       expect(
         log,
-        contains('authorize dispatched target=embedded listener=true'),
+        contains('authorize dispatched target=login_screen listener=true'),
       );
       expect(log, contains('callback received path=/callback'));
       expect('callback received path=/callback'.allMatches(log!).length, 1);
+      expect(
+        'authorize dispatched target=login_screen'.allMatches(log).length,
+        windowsTimeout ? 2 : 1,
+      );
+      if (windowsTimeout) {
+        expect(log, isNot(contains('expired-code')));
+      }
       final callbackChannel =
           failure == 'native_callback' ||
               failure == 'windows_retry' ||
+              browserFirst ||
               browserHandoff
           ? 'native'
           : 'embedded';

@@ -6,9 +6,9 @@
 
 任何消费外部 API、网页协议、配置格式或第三方数据结构的解析逻辑，必须先对照独立获取的真实证据（实况抓取、留存文档或权威规范）验证数据结构；测试 fixture 从真实证据构建，禁止从当前实现反推，并记录样本来源与时间。导火索：`@publicSession` vs `@@publicSession` 键名事故（v0.5.14 登录成功但首页永不加载）。规则全文见 `AGENTS.md`；教训详见 [LESSONS.md](LESSONS.md) L-01。
 
-## D-0002 DAKit 与 DAViewer 职责边界（Accepted）
+## D-0002 DAKit 与 DAViewer 联合开发（2026-12-19 更新，Accepted）
 
-DAKit 负责 OAuth、官方 API 传输与 DTO 映射、领域模型、凭据存储与通用私有协议解析（`dakit_web`）；DAViewer 负责 WebView 会话采集/刷新/持久化、能力路由、导航手势、UI 与宿主缓存。SDK 侧问题先在 DAKit 修复并发布，再更新本仓依赖。来源：`docs/architecture.md`、`CONTRIBUTING.md`。
+负责人要求优化 DAViewer 时同步评估 DAKit，优先复用成熟开源实现。SDK 缺陷在上游修复，应用侧验证实际集成。责任边界、候选依赖和发布顺序见[联合开发与验收](../docs/architecture.md#联合开发与验收)及 [AGENTS.md](../AGENTS.md)。
 
 ## D-0003 网页响应一律映射为 DAKit 领域模型（Accepted）
 

@@ -44,6 +44,13 @@ dev_dependencies:
 # changed PUB_HOSTED_URL forces) on the version the committed lock uses.
 dependency_overrides:
   html: 0.15.6
+  # Joint login candidate. Replace with the published API floor after
+  # DAKit's callback ownership fix passes both repositories' release gates.
+  dakit_api:
+    git:
+      url: https://github.com/redtidev1918/DAKit.git
+      ref: 5bf4aab34fa45b73dee1bfc90957b5c84e966460
+      path: packages/dakit_api
 
 
 flutter:

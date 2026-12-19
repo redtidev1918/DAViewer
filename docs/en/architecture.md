@@ -24,6 +24,28 @@ Before adding an app workaround, verify whether the official response was
 mapped incorrectly. Fix mapping and transport contracts in DAKit; fix source
 composition, sparse-data hydration, caching, and presentation in DAViewer.
 
+## Joint development and acceptance
+
+The same team maintains DAViewer and [DAKit](https://github.com/redtidev1918/DAKit).
+For each improvement, trace the user action through the SDK version resolved
+in `pubspec.lock`. Check its source and tests against current upstream behavior.
+
+1. **Identify the owner.** Prefer the SDK and maintained open-source components.
+   Check platform support, redirect URIs, proxy handling, credential isolation
+   and cancellation. Document any gap that requires custom integration.
+   Host-only changes can stay in DAViewer.
+2. **Reproduce defects at the owning layer.** Write a failing SDK test for a
+   protocol or storage defect, then cover the user action in DAViewer. For
+   example, the SDK selects the authorization transaction. The app delivers
+   the callback to the original window and verifies the same account on the web.
+3. **Pin a candidate.** Joint testing can use a full SDK commit SHA. Record
+   both revisions, lockfile resolution, artifact identity, test results in
+   both repositories and any remaining device checks.
+4. **Release in dependency order.** Follow the [DAKit release process](https://github.com/redtidev1918/DAKit/blob/main/docs/RELEASING.md).
+   Confirm availability on pub.dev, remove temporary overrides, update the
+   minimum version and lockfile, and repeat app and platform checks. Formal
+   releases must exclude local paths and candidate Git pins.
+
 ## Artwork data flow
 
 ```text

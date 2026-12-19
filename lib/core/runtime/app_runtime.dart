@@ -133,6 +133,7 @@ final class AppRuntime {
         ? null
         : WebViewProxyManager(proxyController);
     final oauth = DAKitOAuthClient(
+      timeout: const Duration(minutes: 5),
       config: OAuthConfig(
         clientId: clientId,
         redirectUri: Uri.parse('dakit://oauth/callback'),

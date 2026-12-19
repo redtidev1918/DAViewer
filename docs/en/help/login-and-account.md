@@ -9,19 +9,18 @@ description: How to sign in, why the app sometimes asks you to sign in again, co
 
 ## How do I sign in?
 
-Tap **Login** (shown in the top-right corner while signed out) and complete sign-in on the official DeviantArt page that opens inside the app.
+Tap **Login** in the top-right corner while signed out. On Windows and Android, the five-minute authorization period starts when you choose a method. On macOS, the sign-in page opens inside the app.
 
-- All sign-in, registration, password recovery, and provider logins (Google, Apple, …) happen on that official page; DAViewer has no separate "social login".
-- Complete any CAPTCHA as prompted — the app waits for you.
-- DAViewer verifies account authorization and the website session for recommendations separately. Signing in inside the app usually completes both checks.
+- **Use browser** (recommended) opens DeviantArt in your system browser. Keep the DAViewer login screen open. On Windows, choose **Open** when prompted to open DA Viewer. If asked which app to open, choose the DAViewer installation that started sign-in to return to the original window.
+- **Sign in within the app** opens DeviantArt inside DAViewer and can use an existing in-app website session.
 
-### What if social sign-in stalls on Windows or Android?
+You can switch between methods while authorization is pending. Switching keeps the original deadline. If authorization expires, tap **Refresh** to start a new request.
 
-Google sign-in can fail in the app. If you already have a DeviantArt account, select **Log In** on the page. If verification returns you to the form, select **Use browser** at the top and continue on DeviantArt in your system browser. Keep the app's login page open. On Windows, choose **Open** when prompted to open DA Viewer. If asked which app to open, choose the DAViewer installation that started sign-in.
+Browser cookies stay in the browser. When you return, DAViewer opens the DeviantArt home page inside the app to check the website session needed for recommendations. If prompted, tap **Verify session** and sign in with the same account in the app.
 
-Browser cookies stay in the browser. If prompted, tap **Verify session** and sign in with the same account inside DAViewer.
+### What if Google sends me back to the login form?
 
-If you signed up with Google, keep using Google. If the browser keeps returning to the form, check whether you can [sign in directly on DeviantArt](https://www.deviantart.com/users/login) before starting authorization from the app again. See [DeviantArt's sign-in help](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in).
+If you signed up with Google, choose Google again and complete any checks on the page. Google sign-in can still return 403. If you keep returning to the form, check whether you can [sign in directly on DeviantArt](https://www.deviantart.com/users/login) before restarting authorization from the app. See [DeviantArt's sign-in help](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in).
 
 ## Why is the feed still empty after signing in?
 
@@ -54,7 +53,7 @@ A cookie is the website's "login ticket" — DAViewer uses it to act as you on D
 
 - **View/copy**: shows the current cookies as JSON; "Copy cookies (JSON)" copies them to the clipboard so you can back them up.
 - **Import**: tap "Import cookies". Three formats are accepted — JSON exported by this app, cookie arrays from browser extensions, or raw `name=value; name=value` header text.
-- Imported cookies must belong to the **same account** that's currently signed in; anonymous cookies or a mismatched username are rejected. After a successful import the app may offer a passwordless confirmation dialog — you can just dismiss it.
+- If you're signed in, imported cookies must belong to the **same account**. DAViewer rejects anonymous cookies and mismatched accounts. You can dismiss the authorization prompt after import. To use the imported cookies for authorization, select **Sign in within the app**.
 
 ## Mature content
 
