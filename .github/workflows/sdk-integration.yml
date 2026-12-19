@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SDK_SHA: 5bf4aab34fa45b73dee1bfc90957b5c84e966460
+  SDK_SHA: d8d4fa08c6d9492735414b8f430bf7ca61fa4a61
   FLUTTER_VERSION: 3.47.1
 
 jobs:

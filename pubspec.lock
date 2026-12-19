@@ -204,12 +204,11 @@ packages:
   dakit_api:
     dependency: "direct main"
     description:
-      path: "packages/dakit_api"
-      ref: "5bf4aab34fa45b73dee1bfc90957b5c84e966460"
-      resolved-ref: "5bf4aab34fa45b73dee1bfc90957b5c84e966460"
-      url: "https://github.com/redtidev1918/DAKit.git"
-    source: git
-    version: "1.2.0"
+      name: dakit_api
+      sha256: a38f5706c684887912797fbc1afee2cc9b2e6982c022aa3915a90d53290848f2
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.2.1"
   dakit_core:
     dependency: "direct main"
     description:

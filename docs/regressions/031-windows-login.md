@@ -110,6 +110,20 @@ and clicking Done during verification were not replayed on candidate 7.
 The native grant, cookie save and restart were exercised across candidates
 5, 6 and 7 respectively. The original reporter's machine remains unverified.
 
+### Published SDK
+
+The application changes tested in candidate 7 are recorded in `4c5f6c0`.
+[DAKit #54](https://github.com/redtidev1918/DAKit/pull/54) merged with the
+same source tree as `5bf4aab`. [DAKit #55](https://github.com/redtidev1918/DAKit/pull/55)
+changed the version and changelog only. The component tag `dakit_api-v1.2.1`
+points to `d8d4fa08c6d9492735414b8f430bf7ca61fa4a61`. The
+[publication run](https://github.com/redtidev1918/DAKit/actions/runs/50475114374)
+published only the API package. On 2026-12-19 we compared all 18 library
+files, the manifest and changelog in the [pub.dev package](https://pub.dev/packages/dakit_api/versions/1.2.1)
+with that commit. The archive digest matched the application lockfile.
+The hosted build uses no Git or path override for any SDK package.
+The local Windows account evidence above applies to the candidate build.
+
 ### Implementation and regression tests
 
 Candidate 6 keeps authorization and website verification inside the same

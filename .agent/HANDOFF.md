@@ -2,6 +2,12 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-19 正式依赖复验与 0.7.5 发布准备
+
+- [DAKit #55](https://github.com/redtidev1918/DAKit/pull/55) 发布完成，已核对组件提交与 pub.dev 文件，见 [REG-031](../docs/regressions/031-windows-login.md#published-sdk)。本次客户端提交只涉及依赖、联合 CI 与记录。修复代码和双语发布说明见 `4c5f6c0`。
+- Flutter 3.47.1 首次获取依赖时本机缺少 Windows 符号链接权限。在生成目录为 10 个插件建立并核对目录联接后，`flutter pub get` 成功。锁文件无 SDK 覆盖。格式、分析、定向 423 项、完整 705 项、联合 CI 信任条件测试和文档站构建通过。测试使用当时 manifest 版本 0.7.4。
+- 实机结果只适用于此前的候选构建。本次未操作桌面、未安装 Android、未重复授权。后续按 [T-020](TASKS.md) 核对 [#166](https://github.com/redtidev1918/DAViewer/pull/166) 的 CI、版本 PR、发布资产与下载页。
+
 ### 2026-12-19 Windows 第七版推荐与会话恢复
 
 - 沿用 `codex/windows-login-recovery` 的未提交登录修改。修正 Windows Cookie 顺序与过期时间、首页验证期间点「完成」提前退出的问题。第六版现场失败、第七版输入指纹和实测分见 [REG-031](../docs/regressions/031-windows-login.md#embedded-session-and-personalized-feed)。

@@ -21,6 +21,7 @@
 | T-017 | App 更新说明优先读取 main 上的对应版本 | DONE | PR #162 已合并并随 0.7.4 发布。验证证据见 [HANDOFF](HANDOFF.md)。 |
 | T-018 | Windows 系统代理下打开登录页 | IN_PROGRESS | [#164](https://github.com/redtidev1918/DAViewer/issues/164) 本机候选包已在系统代理开启时显示官方表单，待报告人环境确认。见 [REG-031](../docs/regressions/031-windows-login.md#local-candidate-run)。 |
 | T-019 | Windows 授权结果返回原窗口 | IN_PROGRESS | [#165](https://github.com/redtidev1918/DAViewer/issues/165) 已分段核验原窗口回调、同账号 Cookie、推荐首屏与重启后的新请求。原报告环境及重启后的画面待复核。见 [REG-031](../docs/regressions/031-windows-login.md#embedded-session-and-personalized-feed)。 |
+| T-020 | Windows 登录修复与 0.7.5 发布 | IN_PROGRESS | 按 [DAKit #55](https://github.com/redtidev1918/DAKit/pull/55) → [DAViewer #166](https://github.com/redtidev1918/DAViewer/pull/166) 的顺序核验正式依赖、三端构建、发布资产和下载页。原报告环境分别跟进 T-018 和 T-019。 |
 
 ## 更新规则
 
