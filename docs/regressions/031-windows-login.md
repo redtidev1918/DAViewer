@@ -124,6 +124,38 @@ with that commit. The archive digest matched the application lockfile.
 The hosted build uses no Git or path override for any SDK package.
 The local Windows account evidence above applies to the candidate build.
 
+### Release 0.7.5
+
+**Release Verified** on 2026-12-19. [#166](https://github.com/redtidev1918/DAViewer/pull/166)
+merged the fixes, hosted dependency and release notes before the
+[version PR](https://github.com/redtidev1918/DAViewer/pull/167). The
+annotated tag `v0.7.5` resolves to `1a5e42be8f7209ddaccc0354f3618b9b4d6fe2b8`
+with version `0.7.5+244`. The release commit has the same tree as the
+tested PR. SDK provenance is recorded [above](#published-sdk).
+
+- Local Flutter 3.47.1 with the hosted lockfile passed 423 focused tests.
+  On the release commit, `flutter pub get`, the format check (255 files),
+  analysis and all 705 tests with `DAVIEWER_VERSION=0.7.5` passed.
+- The [integration run](https://github.com/redtidev1918/DAViewer/actions/runs/50476719480)
+  built all three candidates and checked Windows and macOS startup.
+  [Release rehearsal](https://github.com/redtidev1918/DAViewer/actions/runs/50476719648),
+  [main CI](https://github.com/redtidev1918/DAViewer/actions/runs/50477893614)
+  and [publication](https://github.com/redtidev1918/DAViewer/actions/runs/50477893895) passed.
+- Downloaded all five [release assets](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.5).
+  All five digests matched GitHub. The APK and two ZIPs passed archive checks
+  and matched both SHA256SUMS and RELEASE-METADATA.json. The Windows and
+  macOS app binaries and all three APK architectures contained the release SHA.
+  Both [Chinese](https://redtidev1918.github.io/DAViewer/download.html)
+  and [English](https://redtidev1918.github.io/DAViewer/en/download.html)
+  pages returned HTTP 200 with the new release and all five asset links
+  after [deployment](https://github.com/redtidev1918/DAViewer/actions/runs/50479311619).
+
+The owner authorized release with the reporter's environment and Google
+sign-in still open. The live Windows evidence is split across the candidates
+above. No fresh account login was performed on the published binaries.
+Google sign-in can still return 403. [REG-030](030-android-social-login-web-session-handoff.md)
+remains Partial.
+
 ### Implementation and regression tests
 
 Candidate 6 keeps authorization and website verification inside the same

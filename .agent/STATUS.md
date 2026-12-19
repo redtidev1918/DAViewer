@@ -2,8 +2,8 @@
 
 > 当前工程状态的摘要快照，每次重要任务结束或发布后更新。任务进度的权威是 [TASKS.md](TASKS.md)；CI、Release、PR 的平台事实以 GitHub 为准，本文件不复制它们。
 
-- 更新时间：2026-12-19（0.7.5 发布准备）
-- 当前版本：`0.7.4`。更新说明修复及发布核验见 [HANDOFF](HANDOFF.md)。
+- 更新时间：2026-12-19（0.7.5 发布核验）
+- 当前版本：[`0.7.5+244`](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.5)。发布证据见 [REG-031](../docs/regressions/031-windows-login.md#release-0-7-5)。
 - 开发阶段：常规开发；Android 第三方登录与 Web Session 衔接存在新的实机回归调查，见 [T-016](TASKS.md) 与 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
 - 已移除 SDK 联测覆盖，应用从 pub.dev 解析 [dakit_api 1.2.1](https://pub.dev/packages/dakit_api/versions/1.2.1)。联合 CI 固定到组件标签对应提交，过程见 [T-020](TASKS.md) 和 [REG-031](../docs/regressions/031-windows-login.md#published-sdk)。
 
