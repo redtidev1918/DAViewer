@@ -1,11 +1,11 @@
 # REG-031 · Windows login page and return to the original window
 
-**Evidence** — Partial, 2026-12-19. The [page failure](https://github.com/redtidev1918/DAViewer/issues/164)
+**Evidence** — Verified for both reported user flows on v0.7.5, 2026-12-20. The [page failure](https://github.com/redtidev1918/DAViewer/issues/164)
 and [callback failure](https://github.com/redtidev1918/DAViewer/issues/165)
 were reported on Windows 11 x64 with DAViewer 0.7.4+243 (`829b9fc`) and
 WebView2 159.0.4402.55. Local baseline `67bffb5` has identical app and runner
-sources and dependency lockfile. Tests below isolate the mechanisms. A
-packaged, authenticated run on the affected machine remains outstanding.
+sources and dependency lockfile. See the [reporter's retest](#reporter-retest)
+for the scope of the v0.7.5 verification.
 
 ## Embedded session and personalized feed
 
@@ -108,7 +108,7 @@ is not observable from that signal (see [authentication](../authentication.md)).
 The second window was not inspected after restart. Scrolling, a new grant
 and clicking Done during verification were not replayed on candidate 7.
 The native grant, cookie save and restart were exercised across candidates
-5, 6 and 7 respectively. The original reporter's machine remains unverified.
+5, 6 and 7 respectively. The reporter's later release retest is recorded below.
 
 ### Published SDK
 
@@ -151,10 +151,26 @@ tested PR. SDK provenance is recorded [above](#published-sdk).
   after [deployment](https://github.com/redtidev1918/DAViewer/actions/runs/50479311619).
 
 The owner authorized release with the reporter's environment and Google
-sign-in still open. The live Windows evidence is split across the candidates
-above. No fresh account login was performed on the published binaries.
-Google sign-in can still return 403. [REG-030](030-android-social-login-web-session-handoff.md)
+sign-in still open. The maintainer's live Windows tests used the candidates
+above. Google sign-in can still return 403. [REG-030](030-android-social-login-web-session-handoff.md)
 remains Partial.
+
+### Reporter retest
+
+On 2026-12-20, the reporter tested the published v0.7.5 Windows ZIP on the
+original machine with the FlClash system proxy enabled.
+
+- **#164:** The ZIP's SHA-256 matched the release checksum. The login form
+  appeared without a blank screen, and the log showed successful WebView
+  controller creation and page loading. [Reporter confirmation](https://github.com/redtidev1918/DAViewer/issues/164#issuecomment-7877657307)
+- **#165:** The embedded WebView received and validated the OAuth callback.
+  The original window automatically opened the signed-in recommendation page
+  and loaded recommendations. The external “Open DA Viewer” prompt did not
+  appear, so this run did not exercise the native handoff through that prompt.
+  [Reporter confirmation](https://github.com/redtidev1918/DAViewer/issues/165#issuecomment-7877657541)
+
+Both issues were closed after the reporter confirmed the original user flows
+worked. This release retest covered sign-in and recommendation loading.
 
 ### Implementation and regression tests
 

@@ -19,9 +19,9 @@
 | T-015 | 搜索历史与标签记录 0.7.2 发布 | IN_PROGRESS | 用户已恢复发版部署授权；按 notes-first 跟进 PR、CI、正式资产与线上下载页。 |
 | T-016 | Android 第三方登录白屏与 OAuth/Web Session 衔接回归 | IN_PROGRESS | [#156](https://github.com/redtidev1918/DAViewer/issues/156) 保留 Google 登录可能返回 403 的提示。普通账号不能替代 Google 真机验收，另验同账号推荐和重启。见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。 |
 | T-017 | App 更新说明优先读取 main 上的对应版本 | DONE | PR #162 已合并并随 0.7.4 发布。验证证据见 [HANDOFF](HANDOFF.md)。 |
-| T-018 | Windows 系统代理下打开登录页 | IN_PROGRESS | [#164](https://github.com/redtidev1918/DAViewer/issues/164) 本机候选包已在系统代理开启时显示官方表单，待报告人环境确认。见 [REG-031](../docs/regressions/031-windows-login.md#local-candidate-run)。 |
-| T-019 | Windows 授权结果返回原窗口 | IN_PROGRESS | [#165](https://github.com/redtidev1918/DAViewer/issues/165) 已分段核验原窗口回调、同账号 Cookie、推荐首屏与重启后的新请求。原报告环境及重启后的画面待复核。见 [REG-031](../docs/regressions/031-windows-login.md#embedded-session-and-personalized-feed)。 |
-| T-020 | Windows 登录修复与 0.7.5 发布 | DONE | [Release Verified](../docs/regressions/031-windows-login.md#release-0-7-5)。已回复 [#164](https://github.com/redtidev1918/DAViewer/issues/164#issuecomment-7865831637) 和 [#165](https://github.com/redtidev1918/DAViewer/issues/165#issuecomment-7865832470)，原报告环境分别跟进 T-018 和 T-019。 |
+| T-018 | Windows 系统代理下打开登录页 | DONE | 报告人确认 v0.7.5 在原环境通过，#164 已关闭。见 [REG-031](../docs/regressions/031-windows-login.md#reporter-retest)。 |
+| T-019 | Windows 授权结果返回原窗口 | DONE | 报告人确认 v0.7.5 内嵌回调后原窗口能加载推荐，#165 已关闭。此次未出现外部协议确认框。见 [REG-031](../docs/regressions/031-windows-login.md#reporter-retest)。 |
+| T-020 | Windows 登录修复与 0.7.5 发布 | DONE | [Release Verified](../docs/regressions/031-windows-login.md#release-0-7-5)。原报告环境复测见 T-018 和 T-019。 |
 
 ## 更新规则
 
