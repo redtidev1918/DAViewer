@@ -1,11 +1,11 @@
 # REG-031 · Windows login page and return to the original window
 
-**Evidence** — Partial, 2026-12-19. The [page failure](https://github.com/redtidev1918/DAViewer/issues/164)
+**Evidence** — Verified for both reported user flows on v0.7.5, 2026-12-20. The [page failure](https://github.com/redtidev1918/DAViewer/issues/164)
 and [callback failure](https://github.com/redtidev1918/DAViewer/issues/165)
 were reported on Windows 11 x64 with DAViewer 0.7.4+243 (`829b9fc`) and
 WebView2 159.0.4402.55. Local baseline `67bffb5` has identical app and runner
-sources and dependency lockfile. Tests below isolate the mechanisms. A
-packaged, authenticated run on the affected machine remains outstanding.
+sources and dependency lockfile. See the [reporter's retest](#reporter-retest)
+for the scope of the v0.7.5 verification.
 
 ## Embedded session and personalized feed
 
@@ -108,7 +108,7 @@ is not observable from that signal (see [authentication](../authentication.md)).
 The second window was not inspected after restart. Scrolling, a new grant
 and clicking Done during verification were not replayed on candidate 7.
 The native grant, cookie save and restart were exercised across candidates
-5, 6 and 7 respectively. The original reporter's machine remains unverified.
+5, 6 and 7 respectively. The reporter's later release retest is recorded below.
 
 ### Published SDK
 
@@ -123,6 +123,54 @@ files, the manifest and changelog in the [pub.dev package](https://pub.dev/packa
 with that commit. The archive digest matched the application lockfile.
 The hosted build uses no Git or path override for any SDK package.
 The local Windows account evidence above applies to the candidate build.
+
+### Release 0.7.5
+
+**Release Verified** on 2026-12-19. [#166](https://github.com/redtidev1918/DAViewer/pull/166)
+merged the fixes, hosted dependency and release notes before the
+[version PR](https://github.com/redtidev1918/DAViewer/pull/167). The
+annotated tag `v0.7.5` resolves to `1a5e42be8f7209ddaccc0354f3618b9b4d6fe2b8`
+with version `0.7.5+244`. The release commit has the same tree as the
+tested PR. SDK provenance is recorded [above](#published-sdk).
+
+- Local Flutter 3.47.1 with the hosted lockfile passed 423 focused tests.
+  On the release commit, `flutter pub get`, the format check (255 files),
+  analysis and all 705 tests with `DAVIEWER_VERSION=0.7.5` passed.
+- The [integration run](https://github.com/redtidev1918/DAViewer/actions/runs/50476719480)
+  built all three candidates and checked Windows and macOS startup.
+  [Release rehearsal](https://github.com/redtidev1918/DAViewer/actions/runs/50476719648),
+  [main CI](https://github.com/redtidev1918/DAViewer/actions/runs/50477893614)
+  and [publication](https://github.com/redtidev1918/DAViewer/actions/runs/50477893895) passed.
+- Downloaded all five [release assets](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.5).
+  All five digests matched GitHub. The APK and two ZIPs passed archive checks
+  and matched both SHA256SUMS and RELEASE-METADATA.json. The Windows and
+  macOS app binaries and all three APK architectures contained the release SHA.
+  Both [Chinese](https://redtidev1918.github.io/DAViewer/download.html)
+  and [English](https://redtidev1918.github.io/DAViewer/en/download.html)
+  pages returned HTTP 200 with the new release and all five asset links
+  after [deployment](https://github.com/redtidev1918/DAViewer/actions/runs/50479311619).
+
+The owner authorized release with the reporter's environment and Google
+sign-in still open. The maintainer's live Windows tests used the candidates
+above. Google sign-in can still return 403. [REG-030](030-android-social-login-web-session-handoff.md)
+remains Partial.
+
+### Reporter retest
+
+On 2026-12-20, the reporter tested the published v0.7.5 Windows ZIP on the
+original machine with the FlClash system proxy enabled.
+
+- **#164:** The ZIP's SHA-256 matched the release checksum. The login form
+  appeared without a blank screen, and the log showed successful WebView
+  controller creation and page loading. [Reporter confirmation](https://github.com/redtidev1918/DAViewer/issues/164#issuecomment-7877657307)
+- **#165:** The embedded WebView received and validated the OAuth callback.
+  The original window automatically opened the signed-in recommendation page
+  and loaded recommendations. The external “Open DA Viewer” prompt did not
+  appear, so this run did not exercise the native handoff through that prompt.
+  [Reporter confirmation](https://github.com/redtidev1918/DAViewer/issues/165#issuecomment-7877657541)
+
+Both issues were closed after the reporter confirmed the original user flows
+worked. This release retest covered sign-in and recommendation loading.
 
 ### Implementation and regression tests
 

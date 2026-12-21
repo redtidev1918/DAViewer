@@ -2,6 +2,17 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-21 Windows 0.7.5 报告人复测记录
+
+- 核对 #164、#165 的报告人回复和关闭状态。v0.7.5 的原环境复测、覆盖范围及原始回复见 [REG-031](../docs/regressions/031-windows-login.md#reporter-retest)。
+- 文档构建、Dart 格式检查、静态分析和 705 项测试通过。未新增设备测试。Android 登录继续按 [T-016](TASKS.md) 跟进。
+
+### 2026-12-19 DAViewer 0.7.5 发布与回访
+
+- [T-020](TASKS.md) 完成。正式依赖、CI、标签、下载包和线上下载页见 [REG-031](../docs/regressions/031-windows-login.md#release-0-7-5)。保留 `v0.7.3` 标签。DAKit 旧版本 PR 的待发布标记已按组件标签和 pub.dev 实际结果更正。
+- 只读复核了两条回访，未关闭 Issue。下一步分别看 T-018 的系统代理下表单和 T-019 的原窗口回传。Android 的 T-016 仍开放。本次发布未操作用户桌面，未在正式包上重新登录、安装 Android 或验证 Google 登录。
+- 发布后仅更新工作记录和回归证据，无应用、版本、依赖或发布流程改动。
+
 ### 2026-12-19 正式依赖复验与 0.7.5 发布准备
 
 - [DAKit #55](https://github.com/redtidev1918/DAKit/pull/55) 发布完成，已核对组件提交与 pub.dev 文件，见 [REG-031](../docs/regressions/031-windows-login.md#published-sdk)。本次客户端提交只涉及依赖、联合 CI 与记录。修复代码和双语发布说明见 `4c5f6c0`。

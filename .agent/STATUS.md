@@ -2,8 +2,8 @@
 
 > 当前工程状态的摘要快照，每次重要任务结束或发布后更新。任务进度的权威是 [TASKS.md](TASKS.md)；CI、Release、PR 的平台事实以 GitHub 为准，本文件不复制它们。
 
-- 更新时间：2026-12-19（0.7.5 发布准备）
-- 当前版本：`0.7.4`。更新说明修复及发布核验见 [HANDOFF](HANDOFF.md)。
+- 更新时间：2026-12-21（补记 Windows 0.7.5 报告人复测）
+- 当前版本：[`0.7.5+244`](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.5)。发布证据见 [REG-031](../docs/regressions/031-windows-login.md#release-0-7-5)。
 - 开发阶段：常规开发；Android 第三方登录与 Web Session 衔接存在新的实机回归调查，见 [T-016](TASKS.md) 与 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
 - 已移除 SDK 联测覆盖，应用从 pub.dev 解析 [dakit_api 1.2.1](https://pub.dev/packages/dakit_api/versions/1.2.1)。联合 CI 固定到组件标签对应提交，过程见 [T-020](TASKS.md) 和 [REG-031](../docs/regressions/031-windows-login.md#published-sdk)。
 
@@ -15,7 +15,7 @@
 
 ## 当前工作
 
-- Windows 第七版已验证同账号网页会话、推荐首屏及重启后的新请求。回调和保存分阶段验证，报告人环境待复测。见 [T-018 / T-019](TASKS.md) 和 [REG-031](../docs/regressions/031-windows-login.md#windows-candidate-7)。
+- Windows 0.7.5 已通过原报告环境复测。见 [T-018 / T-019](TASKS.md) 和 [REG-031](../docs/regressions/031-windows-login.md#reporter-retest)。
 - 搜索历史与标签记录 0.7.2 发布跟进仍见 [T-015](TASKS.md)；本次未核验其当前 CI/Release 状态。
 - Android 已连接独立候选测试设备。普通账号与 Google 登录分别验收，见 [T-016](TASKS.md)、[REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
 
