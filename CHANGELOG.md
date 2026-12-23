@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.6](https://github.com/redtidev1918/DAViewer/compare/v0.7.5...v0.7.6) (2026-12-23)
+
+
+### Bug Fixes
+
+* 修复 Windows 视频不能播放和失败时一直转圈 ([#170](https://github.com/redtidev1918/DAViewer/issues/170)) ([1042707](https://github.com/redtidev1918/DAViewer/commit/104270781b96ddb872aaaa6017d0ecb3f0830889))
+
 ## [0.7.5](https://github.com/redtidev1918/DAViewer/compare/v0.7.4...v0.7.5) (2026-12-19)
 
 
