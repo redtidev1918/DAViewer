@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.7](https://github.com/redtidev1918/DAViewer/compare/v0.7.6...v0.7.7) (2026-12-23)
+
+
+### Performance Improvements
+
+* **android:** reduce APK size via ABI split, jniLibs compression, and fvp exclusion ([#173](https://github.com/redtidev1918/DAViewer/issues/173)) ([ab6ed74](https://github.com/redtidev1918/DAViewer/commit/ab6ed74d5866a82e12216ae839a9ea98c93994d2))
+
 ## [0.7.6](https://github.com/redtidev1918/DAViewer/compare/v0.7.5...v0.7.6) (2026-12-23)
 
 
