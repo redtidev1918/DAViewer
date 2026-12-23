@@ -31,6 +31,21 @@ android {
         versionName = flutter.versionName
     }
 
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            // fvp is only used as the desktop video_player backend; Android uses
+            // video_player_android (ExoPlayer) and never loads fvp/mdk at runtime.
+            excludes += setOf(
+                "**/libffmpeg.so",
+                "**/libmdk.so",
+                "**/libass.so",
+                "**/libfvp.so",
+                "**/libc++_shared.so",
+            )
+        }
+    }
+
     signingConfigs {
         create("release") {
             if (keystorePropertiesFile.exists()) {
