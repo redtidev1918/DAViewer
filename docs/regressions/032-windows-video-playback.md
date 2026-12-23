@@ -73,4 +73,35 @@ could not be retested. We used the public SFW
   - Audio output was not captured in this background verification run.
   - Web session was classified anonymous during this run (`secure=5` cookies),
     while OAuth API login remained active and public video playback succeeded.
-  - Status remains `Partial` until the PR/release decision is finalized.
+  - Status remains `Partial` until the original reported artwork is retested.
+
+### Release 0.7.6 {#release-0-7-6}
+
+- **Release Verified** (2026-12-23).
+- PR [#170](https://github.com/redtidev1918/DAViewer/pull/170) merged to `main`
+  as `104270781b96ddb872aaaa6017d0ecb3f0830889` (with bilingual
+  `.github/release-notes/0.7.6.md` merged notes-first).
+- Version PR [#171](https://github.com/redtidev1918/DAViewer/pull/171)
+  (`chore(main): release 0.7.6`, `0.7.6+245`) passed all checks including
+  three-platform dry-run builds and merged as
+  `638e4a75e285f7076fb0146af830c60546fa03cf`.
+- DAKit published dependencies retained without overrides:
+  `dakit_api 1.2.1`, `dakit_core 2.0.0`, `dakit_web 0.3.1`,
+  `dakit_flutter 1.1.0`.
+- Release workflow run
+  [51242721844](https://github.com/redtidev1918/DAViewer/actions/runs/51242721844)
+  succeeded after rerunning `release / build (macos-latest)` (first attempt
+  cancelled at 15m01s with `steps: []` due to runner provisioning timeout).
+- Tag [`v0.7.6`](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.6)
+  published (non-draft, non-prerelease) with all 5 assets; SHA-256 digests
+  match across GitHub Release assets, `SHA256SUMS`, and `RELEASE-METADATA.json`:
+  - `DAViewer-v0.7.6.apk`: `9d9e0ba39dbab7d233da4180d83f13afb6e464ae5feaa072023f31b044a6c3a6`
+  - `DAViewer-v0.7.6-windows.zip`: `657567dfce929eefcc341c15d4f1029808a9e2640d709b6c1b86d991d6be59e7`
+  - `DAViewer-v0.7.6-macos-unsigned-preview.zip`: `2ce6a88ff576ba9d29132efcf47109eaa77774819b4eae9b3a6ef9955e32b074`
+- `Update download page` (`51248229051`) and `Deploy docs to Pages`
+  (`51248260489`) succeeded; live `/download` and `/en/download` pages both
+  display `v0.7.6` and link to all 3 platform assets.
+- Evidence boundary: `Release Verified` is distinct from `Original Incident Verified`.
+  The packaged Windows release ZIP was not re-run locally beyond the `915d881`
+  candidate verification above, the original reported artwork remains untested,
+  and audio output was not checked. Issues `#169` and `#156` remain open.

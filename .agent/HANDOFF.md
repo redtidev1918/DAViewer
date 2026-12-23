@@ -2,6 +2,13 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-23 DAViewer 0.7.6 发布与核验
+
+- PR [#170](https://github.com/redtidev1918/DAViewer/pull/170)（含双语 `.github/release-notes/0.7.6.md` 与候选验收记录）全绿后 squash 合并（`1042707`）；`release-please` 版本 PR [#171](https://github.com/redtidev1918/DAViewer/pull/171)（`0.7.6+245`）全绿后 squash 合并（`638e4a7`）。沿用已发布 DAKit 依赖（`dakit_api 1.2.1`、`dakit_core 2.0.0`、`dakit_web 0.3.1`、`dakit_flutter 1.1.0`）。
+- **Release Verified**。发布运行 [51242721844](https://github.com/redtidev1918/DAViewer/actions/runs/51242721844) 首次 `macos-latest` 因 runner 排队超时取消（`15m01s`，`steps: []`），重跑失败任务后全绿并发布 [`v0.7.6`](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.6)。5 项资产齐全，三平台包 SHA-256 与 `SHA256SUMS`、`RELEASE-METADATA.json` 一致；`Update download page`（`51248229051`）与 `Deploy docs to Pages`（`51248260489`）成功，线上中英文 `/download` 与 `/en/download` 均已显示 `v0.7.6` 及全部三个资产链接。详见 [REG-032](../docs/regressions/032-windows-video-playback.md#release-0-7-6)。
+- 未验证项与边界：正式发布的 Windows ZIP 未另行本地运行（实机播放证据来自同代码的 `915d881` 候选包与替代公开 SFW 视频）；原报告作品缺链接无法复测；未采集音频输出。`#169` 和 `#156` 均保持开放，已在 `#169` 回复 `v0.7.6` 发布信息邀请报告人复测。
+- 本次 `docs:` 同步 PR 仅更新回归记录与 `.agent` 状态文件，不触发客户端发版。下一步等待 `#169` 报告人用 `v0.7.6` 复测反馈，Android 登录继续按 [T-016](TASKS.md) 跟进。
+
 ### 2026-12-23 Windows 视频播放候选验收（#169）
 
 - 核对联合 CI [51229519994](https://github.com/redtidev1918/DAViewer/actions/runs/51229519994)（`915d88134a7a663a9c263220e28f1c0c5f004c99`）：4 个 job 全部通过（`quality`、`ubuntu-latest`、`windows-2022`、`macos-26`）。
