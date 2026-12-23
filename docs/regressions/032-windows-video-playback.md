@@ -13,7 +13,8 @@ plugin declares `VideoPlayerRegistrant`. Existing Android and macOS
 video_player backends still handle playback on their platforms. This change
 does not affect how the hosted DAKit packages resolve video URLs.
 The Windows packaging script checks that the resulting ZIP contains
-both `fvp_plugin.dll` and `mdk.dll`.
+both `fvp.dll` and `mdk.dll`. The plugin CMake target is named `fvp_plugin`
+and sets its Windows output name to `fvp`.
 
 The widget test makes player creation throw once, checks that the spinner
 is replaced by the error and retry button, and then verifies playback starts

@@ -42,10 +42,10 @@ import zipfile
 
 with zipfile.ZipFile(sys.argv[1]) as archive:
     entries = {entry.filename.lower(): entry.file_size for entry in archive.infolist()}
-    missing = [name for name in ("fvp_plugin.dll", "mdk.dll") if not entries.get(name)]
+    missing = [name for name in ("fvp.dll", "mdk.dll") if not entries.get(name)]
     if missing:
         raise SystemExit("Windows ZIP is missing the video backend: " + ", ".join(missing))
-    print("Windows ZIP contains fvp_plugin.dll and mdk.dll")
+    print("Windows ZIP contains fvp.dll and mdk.dll")
 PY
     ;;
 esac
