@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:chewie/chewie.dart';
 import 'package:dakit_flutter/dakit_flutter.dart';
@@ -554,7 +556,8 @@ final class _VideoPlayerState extends State<_VideoPlayer>
     _chewie = null;
     _controller = null;
     oldChewie?.dispose();
-    await oldController?.dispose();
+    await _disposeController(oldController)
+        .timeout(const Duration(seconds: 2), onTimeout: () {});
     if (!mounted || generation != _loadGeneration) return;
     setState(() => _error = null);
 
@@ -574,7 +577,6 @@ final class _VideoPlayerState extends State<_VideoPlayer>
       if (!mounted ||
           generation != _loadGeneration ||
           _controller != controller) {
-        await controller.dispose();
         return;
       }
       setState(() {
@@ -604,15 +606,24 @@ final class _VideoPlayerState extends State<_VideoPlayer>
       if (!mounted ||
           generation != _loadGeneration ||
           _controller != controller) {
-        await controller.dispose();
         return;
       }
       _controller = null;
-      await controller.dispose();
-      if (mounted) {
-        MediaSessionSignal.report(context, error, 'media-video-403');
-        setState(() => _error = error);
-      }
+      _chewie?.dispose();
+      _chewie = null;
+      // createWithOptions can fail before video_player completes the future
+      // that dispose waits on. Show the retry UI before starting cleanup.
+      setState(() => _error = error);
+      unawaited(_disposeController(controller));
+      MediaSessionSignal.report(context, error, 'media-video-403');
+    }
+  }
+
+  Future<void> _disposeController(VideoPlayerController? controller) async {
+    try {
+      await controller?.dispose();
+    } on Object {
+      // Cleanup errors must not prevent playback of a replacement controller.
     }
   }
 
@@ -659,7 +670,7 @@ final class _VideoPlayerState extends State<_VideoPlayer>
     routeObserver.unsubscribe(this);
     WidgetsBinding.instance.removeObserver(this);
     _chewie?.dispose();
-    _controller?.dispose();
+    unawaited(_disposeController(_controller));
     super.dispose();
   }
 

@@ -36,6 +36,7 @@ machine cannot produce the required evidence.
 | R26 | recommendation cache is a preview, never a prerequisite, and never leaves a pending timer | Verified | `home_refresh_no_probe_test.dart` mounts `PersonalizedFeed` with no cache directory and still gets one live request plus real items with no residual timer; cache-backed widget tests inject a temp directory; hydration never marks the first page as fetched, so a cold start always requests live data. See [020](020-personalized-feed-cache.md). |
 | R27 | Android third-party sign-in, OAuth→Web Session handoff, and first personalized-feed request | Partial | The host suite reproduces duplicate home navigation and stale callback selection on the baseline. Real-device rendering and first-visit session recovery are tracked in [REG-030](030-android-social-login-web-session-handoff.md). |
 | R28 | Windows WebView2 proxy startup and OAuth return to the original window | Partial | [REG-031](031-windows-login.md) covers native WebView2 and app_links probes, widget tests and pending packaged sign-in checks. |
+| R29 | Windows video playback and recovery after initialization fails | Partial | [REG-032](032-windows-video-playback.md) covers the widget regression and Windows candidate playback. |
 
 ## Evidence still required before calling the architecture closed
 

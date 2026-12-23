@@ -18,6 +18,7 @@ class RecordingVideoPlatform extends VideoPlayerPlatform {
   // Per-player events for tests that distinguish simultaneous players.
   final playerEvents = <String>[];
   bool delayInitialization = false;
+  bool failNextCreation = false;
   Duration position = Duration.zero;
 
   void initializePlayer(int id) => streams[id]!.add(
@@ -32,6 +33,10 @@ class RecordingVideoPlatform extends VideoPlayerPlatform {
   Future<void> init() async {}
   @override
   Future<int?> createWithOptions(VideoCreationOptions options) async {
+    if (failNextCreation) {
+      failNextCreation = false;
+      throw UnimplementedError('init() has not been implemented');
+    }
     final id = streams.length;
     streams[id] = StreamController<VideoEvent>();
     if (!delayInitialization) initializePlayer(id);
@@ -247,6 +252,23 @@ void main() {
       await cleanup(tester);
     },
   );
+
+  testWidgets('failed player creation shows an error and can retry', (
+    tester,
+  ) async {
+    platform.failNextCreation = true;
+    await mount(tester);
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.textContaining('视频加载失败'), findsOneWidget);
+    await tester.tap(find.widgetWithIcon(TextButton, Icons.refresh));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(Chewie), findsOneWidget);
+    expect(platform.playerEvents, contains('play:0'));
+    await cleanup(tester);
+  });
 
   testWidgets('hidden center is background, not an invisible play button', (
     tester,

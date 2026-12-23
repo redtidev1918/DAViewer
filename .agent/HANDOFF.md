@@ -2,6 +2,20 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-23 Windows 视频播放候选验收（#169）
+
+- 核对联合 CI [51229519994](https://github.com/redtidev1918/DAViewer/actions/runs/51229519994)（`915d88134a7a663a9c263220e28f1c0c5f004c99`）：4 个 job 全部通过（`quality`、`ubuntu-latest`、`windows-2022`、`macos-26`）。
+- Windows 候选包 `DAViewer-0.7.5-win-video.169-915d881-x64.zip`（SHA-256 `da11f6cd9b10d87c0b3852bec5583a9b64b2caea9ebf4947384ceb47e7edb24e`）已完成后台无前台干扰实机验收（替代公开 SFW 视频 `https://www.deviantart.com/saberstudio/art/SendMeOnMyWay-Map-Part-2-1038862813`，原报告作品缺链接无法复测）。
+- 实测结果：`buildRevision` 匹配 `915d88134a7a663a9c263220e28f1c0c5f004c99`，进程加载 `fvp.dll`、`mdk.dll`（MDK `0.41.0`，git `563feb8`）并动态加载 `ffmpeg-9.dll`；连续 6 帧截图确认为持续变化的白虎奔跑动画（相邻帧变化比例 `0.5071`–`0.9323`），控件显示播放状态且进度从 `0:02 / 0:08` 推进到 `0:04 / 0:08`（间隔 `2.06s`）。详情见 [REG-032](../docs/regressions/032-windows-video-playback.md)。
+- 未测项与边界：原报告作品无法复测；后台静默验收未采集音频输出；本次运行期间网页会话显示未登录（不影响 OAuth API 和该公开视频播放）。未运行新的 Dart 测试或构建（本轮仅补验收证据与记录）。
+- 已在 [#169](https://github.com/redtidev1918/DAViewer/issues/169) 回复测试结果；#169 和 #156 均保持开放，PR [#170](https://github.com/redtidev1918/DAViewer/pull/170) 暂不合并、不发版、不改正式发布资产。
+- 工作树未提交改动：`docs/regressions/032-windows-video-playback.md`、`.agent/TASKS.md`、`.agent/HANDOFF.md`。下一步待负责人决定是否合并 PR #170 及安排版本发布。
+
+### 2026-12-23 Windows 视频播放修复候选
+
+- [T-021](TASKS.md) 对应 Windows 视频后端与初始化失败恢复。保留 DAKit 1.2.1 正式依赖。回归用例、产物和实测范围见 [REG-032](../docs/regressions/032-windows-video-playback.md)。
+- 格式检查、分析、13 项定向测试、706 项全量测试和文档构建通过。原作品链接缺失，按用户确认选公开 DeviantArt 视频。候选与 Issue 保持开放，等待 CI 与实机验证。
+
 ### 2026-12-21 Windows 0.7.5 报告人复测记录
 
 - 核对 #164、#165 的报告人回复和关闭状态。v0.7.5 的原环境复测、覆盖范围及原始回复见 [REG-031](../docs/regressions/031-windows-login.md#reporter-retest)。
