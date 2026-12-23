@@ -2,6 +2,11 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-23 Windows 视频播放修复候选
+
+- [T-021](TASKS.md) 对应 Windows 视频后端与初始化失败恢复。保留 DAKit 1.2.1 正式依赖。回归用例、产物和实测范围见 [REG-032](../docs/regressions/032-windows-video-playback.md)。
+- 格式检查、分析、13 项定向测试、706 项全量测试和文档构建通过。原作品链接缺失，按用户确认选公开 DeviantArt 视频。候选与 Issue 保持开放，等待 CI 与实机验证。
+
 ### 2026-12-21 Windows 0.7.5 报告人复测记录
 
 - 核对 #164、#165 的报告人回复和关闭状态。v0.7.5 的原环境复测、覆盖范围及原始回复见 [REG-031](../docs/regressions/031-windows-login.md#reporter-retest)。

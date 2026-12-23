@@ -23,6 +23,8 @@
 | T-019 | Windows 授权结果返回原窗口 | DONE | 报告人确认 v0.7.5 内嵌回调后原窗口能加载推荐，#165 已关闭。此次未出现外部协议确认框。见 [REG-031](../docs/regressions/031-windows-login.md#reporter-retest)。 |
 | T-020 | Windows 登录修复与 0.7.5 发布 | DONE | [Release Verified](../docs/regressions/031-windows-login.md#release-0-7-5)。原报告环境复测见 T-018 和 T-019。 |
 
+| T-021 | Windows 视频播放与初始化失败恢复 | IN_PROGRESS | [#169](https://github.com/redtidev1918/DAViewer/issues/169)。验证 Windows 后端、失败后重试、CI 与候选包播放。 |
+
 ## 更新规则
 
 - 新任务先入表再动手；`BLOCKED` 必须写原因与解锁条件。
