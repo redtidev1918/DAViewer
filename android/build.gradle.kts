@@ -18,6 +18,24 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(":app")
 }
+subprojects {
+    if (project.name == "fvp") {
+        // fvp is only used as the desktop video_player backend; Android uses
+        // video_player_android (ExoPlayer) and excludes all fvp/mdk .so files
+        // in app/build.gradle.kts. Skipping its CMake/native tasks avoids
+        // downloading NDK/CMake and mdk-sdk-android.7z from SourceForge.
+        tasks.configureEach {
+            val taskName = name
+            if (
+                taskName.startsWith("configureCMake") ||
+                taskName.startsWith("buildCMake") ||
+                taskName.startsWith("externalNativeBuild")
+            ) {
+                enabled = false
+            }
+        }
+    }
+}
 
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
