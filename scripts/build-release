@@ -16,12 +16,21 @@ case "$RUNNER_OS" in
     if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PROPERTIES:-}" ]; then
       echo "$KEYSTORE_B64" | base64 --decode > android/app/upload-keystore.p12
       printf '%s' "$KEYSTORE_PROPERTIES" > android/key.properties
-      flutter build apk --release --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
-      cp build/app/outputs/flutter-apk/app-release.apk "dist/release/DAViewer-v$RELEASE_VERSION.apk"
+      flutter build apk --release \
+        --target-platform android-arm64,android-arm \
+        --split-per-abi \
+        --split-debug-info=build/app/outputs/symbols \
+        --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" \
+        --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
+      cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/release/DAViewer-v$RELEASE_VERSION-arm64-v8a.apk"
+      cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist/release/DAViewer-v$RELEASE_VERSION-armeabi-v7a.apk"
     elif [ "${DRY_RUN:-false}" = true ]; then
       echo "Signing secret unavailable in pull request; building an unsigned dry-run APK."
-      flutter build apk --debug --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
-      cp build/app/outputs/flutter-apk/app-debug.apk "dist/release/DAViewer-v$RELEASE_VERSION.apk"
+      flutter build apk --debug \
+        --target-platform android-arm64 \
+        --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" \
+        --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
+      cp build/app/outputs/flutter-apk/app-debug.apk "dist/release/DAViewer-v$RELEASE_VERSION-arm64-v8a.apk"
     else
       echo "KEYSTORE_B64/KEYSTORE_PROPERTIES are required for release APK builds" >&2
       exit 1
