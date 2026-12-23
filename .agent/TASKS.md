@@ -23,7 +23,7 @@
 | T-019 | Windows 授权结果返回原窗口 | DONE | 报告人确认 v0.7.5 内嵌回调后原窗口能加载推荐，#165 已关闭。此次未出现外部协议确认框。见 [REG-031](../docs/regressions/031-windows-login.md#reporter-retest)。 |
 | T-020 | Windows 登录修复与 0.7.5 发布 | DONE | [Release Verified](../docs/regressions/031-windows-login.md#release-0-7-5)。原报告环境复测见 T-018 和 T-019。 |
 
-| T-021 | Windows 视频播放与初始化失败恢复 | IN_PROGRESS | [#169](https://github.com/redtidev1918/DAViewer/issues/169)、PR [#170](https://github.com/redtidev1918/DAViewer/pull/170)。联合 CI [51229519994](https://github.com/redtidev1918/DAViewer/actions/runs/51229519994) 全绿（含 macOS）。候选 `915d881` 已通过替代 SFW 视频（`SendMeOnMyWay-Map-Part-2-1038862813`）后台实机播放与进度推进验收（`0:02 / 0:08` -> `0:04 / 0:08`）；原报告作品缺链接无法复测，未测音频输出。保持 #169 和 #156 开放，暂不合并发版。见 [REG-032](../docs/regressions/032-windows-video-playback.md)。 |
+| T-021 | Windows 视频播放与初始化失败恢复 | IN_PROGRESS | [#169](https://github.com/redtidev1918/DAViewer/issues/169)、PR [#170](https://github.com/redtidev1918/DAViewer/pull/170)、PR [#171](https://github.com/redtidev1918/DAViewer/pull/171)。`v0.7.6+245` 已 [Release Verified](../docs/regressions/032-windows-video-playback.md#release-0-7-6)（发布运行 `51242721844`、三平台资产与线上下载页均已核验）。候选 `915d881` 已通过替代 SFW 视频（`SendMeOnMyWay-Map-Part-2-1038862813`）后台实机播放与进度推进验收；原报告作品缺链接无法复测，未测音频输出，保持 #169 和 #156 开放等待报告人复测反馈。见 [REG-032](../docs/regressions/032-windows-video-playback.md)。 |
 
 ## 更新规则
 
