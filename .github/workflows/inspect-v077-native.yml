@@ -1,7 +1,7 @@
 name: Historical v0.7.7 native inventory (read-only)
 on:
   push:
-    branches: [codex/inspect-v077-native-details]
+    branches: [codex/compare-mdk-macho-code]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
       - name: Read archive metadata with HTTP ranges only
         run: |
           python3 - <<'PY'
-          import concurrent.futures, hashlib, io, re, shutil, subprocess, tempfile, zipfile, urllib.request, urllib.parse
+          import concurrent.futures, hashlib, io, re, shutil, subprocess, tempfile, zipfile, struct, tarfile, uuid, urllib.request, urllib.parse
           from collections import OrderedDict
 
           class RemoteZIP:
@@ -42,40 +42,47 @@ jobs:
                   self.pos = end
                   return data
 
-          root = "https://github.com/redtidev1918/DAViewer/releases/download/v0.7.7/DAViewer-v0.7.7-"
-          suffixes = ["arm64-v8a.apk", "armeabi-v7a.apk", "macos-unsigned-preview.zip", "windows.zip"]
-          def inspect(suffix):
-              lines = [suffix]
-              with zipfile.ZipFile(RemoteZIP(root+suffix)) as z:
-                  for f in z.infolist():
-                      n = f.filename.lower()
-                      if ("license" in n or "notices" in n) and f.file_size: lines.append(f"NOTICE {f.filename}: {f.file_size} bytes")
-                      if not (n.endswith((".so",".dll",".dylib")) or re.search(r"framework/versions/[^/]+/(?:mdk|fvp)$",n)): continue
-                      lines.append(f"NATIVE {f.filename}: {f.file_size} bytes")
-                      if not re.search(r"(mdk|r3d|braw|dav1d|libass|ffmpeg|avcodec|avutil|fvp)",n) or f.file_size < 500: continue
-                      data = z.read(f)
-                      lines.append(f"NATIVE SHA256 {f.filename}: {hashlib.sha256(data).hexdigest()}")
-                      if re.search(r"(r3d|braw|nvjp2k)",n):
-                          with tempfile.NamedTemporaryFile() as temp:
-                              temp.write(data)
-                              temp.flush()
-                              if n.endswith(".dll"): cmd = ["objdump","-p",temp.name]
-                              else:
-                                  tool = next((x for x in ["llvm-objdump","llvm-objdump-20","llvm-objdump-19","llvm-objdump-18","llvm-objdump-17","llvm-objdump-16"] if shutil.which(x)), None)
-                                  cmd = [tool,"--macho","--dylibs-used",temp.name] if tool else None
-                              if cmd:
-                                  res = subprocess.run(cmd, text=True, capture_output=True, check=False)
-                                  lines.append("DEPENDENCIES " + f.filename + ": " + " | ".join(line.strip() for line in res.stdout.splitlines() if re.search(r"DLL Name:|\.dylib|\.framework",line)))
-                          joined = sorted(set(raw.decode("ascii",errors="replace") for raw in re.findall(rb"[ -~]{5,}", data) if re.search(rb"(?:BlackmagicRaw|REDR3D|REDR3DSDK|nvjpeg2k|cudart)[^ ]{0,70}",raw,re.I) and len(raw)<121))
-                          lines.append("VENDOR STRINGS " + f.filename + ": " + " | ".join(joined[:40]))
-                      if not re.search(r"(ffmpeg|avcodec|avutil)",n): continue
-                      for raw in re.findall(rb"[ -~]{8,}", data):
-                          if b"--enable-" in raw and b"avbuild" in raw:
-                              lines.append("FFMPEG FLAGS " + f.filename + ": " + " ".join(flag for flag in raw.decode("ascii").split() if re.match(r"--(en|dis)able-(gpl|nonfree|version3|libvpl|libxml2|openssl|shared|static)|--arch=|--extra-version=",flag)))
-                          elif re.search(rb"\b(?:N-[0-9]{4,}|n[0-9]+\.[0-9]+(?:\.[0-9]+)?)-[0-9]*-?g[0-9a-f]{7,}(?:-avbuild)?\b",raw,re.I) or (b"avbuild" in raw.lower() and len(raw)<100 and re.search(rb"\d+\.\d+|[0-9a-f]{8}",raw,re.I) and b"/" not in raw):
-                              lines.append("FFMPEG VERSION " + f.filename + ": " + raw[:180].decode("ascii"))
-              return "\n".join(lines)
-
-          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as work:
-              for value in work.map(inspect,suffixes): print(value,flush=True)
+          root = "https://github.com/"
+          url = root+"redtidev1918/DAViewer/releases/download/v0.7.7/DAViewer-v0.7.7-macos-unsigned-preview.zip"
+          member = "DAViewer.app/Contents/Frameworks/mdk.framework/Versions/A/mdk"
+          with zipfile.ZipFile(RemoteZIP(url)) as z:
+              historical = z.read(member)
+          url = root+"wang-bin/mdk-sdk/releases/download/v0.40.1/mdk-sdk-apple.tar.xz"
+          with urllib.request.urlopen(url,timeout=45) as res: upstream = res.read()
+          assert hashlib.sha256(upstream).hexdigest() == "6ee77a449330c90120073a3ff0ffa99a7084b38c0718ee58e5a49ede1fd74ef1"
+          member = "mdk-sdk/lib/mdk.xcframework/macos-arm64_x86_64/mdk.framework/Versions/A/mdk"
+          with tarfile.open(fileobj=io.BytesIO(upstream),mode="r:xz") as t:
+              upstream = t.extractfile(member).read()
+          def macho(blob):
+              magic, frames = struct.unpack_from(">II",blob,0)
+              assert magic == 0xcafebabe
+              rows = {}
+              for i in range(frames):
+                  cpu, subtype, offset, size, _ = struct.unpack_from(">5I",blob,8+20*i)
+                  data = blob[offset:offset+size]
+                  m, c, k, f, cmds, cmdsz, flags, _ = struct.unpack_from("<8I",data)
+                  assert m == 0xfeedfacf and c == cpu
+                  pos = 32; row = {"sections":{}}
+                  for _ in range(cmds):
+                      typ, n = struct.unpack_from("<2I",data,pos)
+                      if typ == 0x1b: row["uuid"] = str(uuid.UUID(bytes=data[pos+8:pos+24]))
+                      elif typ == 0xd: row["dylib version"] = hex(struct.unpack_from("<I",data,pos+16)[0])
+                      elif typ == 0x1d: row["code signature present"] = struct.unpack_from("<I",data,pos+12)[0] > 0
+                      elif typ == 0x19:
+                          count = struct.unpack_from("<I",data,pos+64)[0]
+                          for x in range(count):
+                              section = pos+72+80*x
+                              a,b,_,nbytes,at = struct.unpack_from("<16s16sQQI",data,section)
+                              a,b = (v.rstrip(bytes(1)).decode() for v in (a,b))
+                              if at and nbytes: row["sections"][b+"/"+a] = hashlib.sha256(data[at:at+nbytes]).hexdigest()
+                      pos += n
+                  rows[hex(cpu)] = row
+              return rows
+          a,b = macho(historical),macho(upstream)
+          for cpu in a:
+              print(cpu,"HISTORICAL",a[cpu]["uuid"],a[cpu].get("dylib version"),a[cpu].get("code signature present"),"UPSTREAM",b[cpu]["uuid"],b[cpu].get("dylib version"),b[cpu].get("code signature present"))
+              same = [k for k in a[cpu]["sections"] if a[cpu]["sections"][k] == b[cpu]["sections"].get(k)]
+              different = [k for k in a[cpu]["sections"] if k not in same]
+              print(cpu,"SAME SECTIONS",len(same),same)
+              print(cpu,"DIFFERENT SECTIONS",len(different),different)
           PY
