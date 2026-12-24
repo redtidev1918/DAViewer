@@ -1,0 +1,42 @@
+name: Search upstream avbuild provenance (metadata only)
+on:
+  push:
+    branches: [codex/find-avbuild-source-provenance]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect official upstream workflow and release metadata
+        run: |
+          python3 - <<'PY'
+          import json, urllib.parse, urllib.request
+          repo = "https://api.github.com/repos/wang-bin/avbuild"
+          def api(path):
+              req=urllib.request.Request(repo+path,headers={"Accept":"application/vnd.github+json","User-Agent":"DAViewer-native-provenance"})
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as x: return json.load(x)
+              except urllib.error.HTTPError as e:
+                  print("HTTP", e.code,path)
+                  return {}
+          rows = api("/actions/workflows?per_page=100")
+          for row in rows.get("workflows",[]): print("WORKFLOW",row["id"],row["name"],row["path"])
+          for low,high in [("2026-10-24","2026-10-31"),("2026-12-12","2026-12-24")]:
+              params=urllib.parse.urlencode({"created":f"{low}..{high}","per_page":100,"status":"success"})
+              response=api("/actions/runs?"+params)
+              print("RUNS",low,high,response.get("total_count"))
+              for row in response.get("workflow_runs",[]):
+                  print("RUN",row["name"],row["head_sha"],row["created_at"],row["html_url"],row["display_title"])
+                  if "gpl" in row["name"].lower() and "lgpl" not in row["name"].lower(): continue
+                  artifacts = api(f"/actions/runs/{row['id']}/artifacts?per_page=40")
+                  for a in artifacts.get("artifacts",[]):
+                      if any(x in a["name"].lower() for x in ["mac", "msvc","windows","source","patch"]):
+                          print("ARTIFACT",a["name"],"expired",a["expired"],a.get("digest"),a["archive_download_url"])
+          for rel in api("/releases?per_page=20"):
+              if not isinstance(rel,dict): continue
+              print("RELEASE",rel["tag_name"],rel["published_at"],rel.get("target_commitish"),rel["html_url"])
+              for a in rel.get("assets",[]):
+                  if any(x in a["name"].lower() for x in ["mac", "msvc","windows","source","patch"]):
+                      print("ASSET",a["name"],a.get("digest"),a["browser_download_url"])
+          PY
