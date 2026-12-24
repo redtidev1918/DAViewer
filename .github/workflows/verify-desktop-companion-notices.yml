@@ -1,0 +1,40 @@
+name: Verify desktop companion notices (no upload)
+on:
+  push:
+    branches: [codex/verify-desktop-companion-notices]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, windows-2022]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+          "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: 3.47.1
+          channel: stable
+      - name: Use the production build script and validate the native component pairs
+        env:
+          DRY_RUN: 'true'
+          RELEASE_VERSION: 0.7.7
+        run: |
+          bash -n scripts/build-release
+          python -m py_compile scripts/verify-desktop-companion-notices.py
+          git check-attr eol -- licenses/FFmpeg-LGPL-2.1.txt licenses/libass-ISC.txt licenses/dav1d-BSD-2-Clause.txt licenses/oneVPL-MIT.txt
+          bash scripts/build-release
