@@ -1,7 +1,7 @@
 name: Check official MDK 0.41.0 against v0.7.7 native bytes
 on:
   push:
-    branches: [codex/compare-official-mdk-0410]
+    branches: [codex/compare-avbuild-win-pe]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
       - name: Verify official archives and compare selected native members
         run: |
           python3 - <<'PY'
-          import hashlib, io, re, os, tarfile, shutil, subprocess, urllib.request
+          import hashlib, io, re, os, tarfile, shutil, subprocess, urllib.request, struct
           from pathlib import Path
           from tempfile import TemporaryDirectory
           expected = {
@@ -39,6 +39,16 @@ jobs:
               if b in expected:
                   print("IDENTICAL" if a == expected[b] else "DIFFERENT", n, a)
                   if "ffmpeg" in b:
+                      for v in re.findall(rb"RSDS(.{20})",data,re.S): print("FFMPEG RSDS",v.hex())
+                      if data[:2] == b"MZ":
+                          pe, = struct.unpack_from("<I",data,0x3c)
+                          count, = struct.unpack_from("<H",data,pe+6)
+                          opt, = struct.unpack_from("<H",data,pe+20)
+                          for i in range(count):
+                              tab=pe+24+opt+40*i
+                              sn,ns,_,ms,off=struct.unpack_from("<8sIIII",data,tab)
+                              sn = sn.rstrip(bytes(1)).decode()
+                              if sn in (".text",".rdata",".data"): print("FFMPEG PE SECTION",sn,ns,ms,hashlib.sha256(data[off:off+min(ns,ms)]).hexdigest())
                       for v in sorted(set(re.findall(rb"(?:FFmpeg version )?git-[\d-]{10,15}[-a-z0-9]{7,28}-avbuild",data))):
                           print("FFMPEG VERSION",b,v.decode("ascii"))
               else:
