@@ -1,5 +1,6 @@
 #include "flutter_window.h"
 
+#include <cwchar>
 #include <optional>
 #include <utility>
 
@@ -10,9 +11,34 @@
 namespace {
 constexpr UINT kReadTopLevelActivation = WM_APP + 0x1a5;
 
-bool SharesTopLevelOwner(HWND window, HWND other) {
-  return window && other &&
-         ::GetAncestor(window, GA_ROOTOWNER) == ::GetAncestor(other, GA_ROOTOWNER);
+// DAViewer's Windows runner has one primary FlutterWindow. The
+// out-of-context callback is delivered on its owning message-pump thread.
+HWND foreground_observer_window = nullptr;
+
+bool IsViewerForeground(HWND window) {
+  const HWND foreground = ::GetForegroundWindow();
+  if (!window || !foreground || ::IsIconic(window)) return false;
+  if (::GetAncestor(window, GA_ROOTOWNER) ==
+      ::GetAncestor(foreground, GA_ROOTOWNER)) {
+    return true;
+  }
+
+  // InAppWebView's Windows composition controller moves focus to a native
+  // CustomPlatformView helper. Win32 does not report that helper as an owned
+  // root in this package, even though it belongs to this process.
+  DWORD foreground_process = 0;
+  ::GetWindowThreadProcessId(foreground, &foreground_process);
+  if (foreground_process != ::GetCurrentProcessId()) return false;
+  wchar_t window_class[64] = {};
+  return ::GetClassNameW(foreground, window_class, ARRAYSIZE(window_class)) &&
+         std::wcscmp(window_class, L"CustomPlatformView") == 0;
+}
+
+void CALLBACK ObserveForeground(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD,
+                                DWORD) {
+  if (foreground_observer_window) {
+    ::PostMessage(foreground_observer_window, kReadTopLevelActivation, 0, 0);
+  }
 }
 }  // namespace
 
@@ -48,8 +74,7 @@ bool FlutterWindow::OnCreate() {
                  std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>&& sink)
               -> std::unique_ptr<StreamError> {
             activation_sink_ = std::move(sink);
-            activation_state_ = !::IsIconic(GetHandle()) &&
-                                SharesTopLevelOwner(GetHandle(), ::GetForegroundWindow());
+            activation_state_ = IsViewerForeground(GetHandle());
             activation_sink_->Success(flutter::EncodableValue(activation_state_));
             return nullptr;
           },
@@ -58,6 +83,10 @@ bool FlutterWindow::OnCreate() {
             return nullptr;
           }));
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  foreground_observer_window = GetHandle();
+  foreground_hook_ = ::SetWinEventHook(EVENT_SYSTEM_FOREGROUND,
+                                       EVENT_SYSTEM_FOREGROUND, nullptr,
+                                       ObserveForeground, 0, 0, WINEVENT_OUTOFCONTEXT);
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
@@ -80,6 +109,13 @@ void FlutterWindow::NotifyActivation(bool active) {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (foreground_hook_) {
+    ::UnhookWinEvent(foreground_hook_);
+    foreground_hook_ = nullptr;
+  }
+  if (foreground_observer_window == GetHandle()) {
+    foreground_observer_window = nullptr;
+  }
   if (activation_channel_) {
     activation_channel_->SetStreamHandler(nullptr);
     activation_channel_.reset();
@@ -99,8 +135,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   // Activation belongs to the top-level HWND, not Flutter's currently
   // focused child. WebView2 can take input focus without deactivating the app.
   if (message == kReadTopLevelActivation) {
-    NotifyActivation(!::IsIconic(hwnd) &&
-                     SharesTopLevelOwner(hwnd, ::GetForegroundWindow()));
+    NotifyActivation(IsViewerForeground(hwnd));
     return 0;
   }
   if (message == WM_ACTIVATEAPP || message == WM_ACTIVATE ||
