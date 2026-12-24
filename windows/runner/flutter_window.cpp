@@ -1,8 +1,18 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <utility>
+
+#include <flutter/event_stream_handler_functions.h>
 
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+bool SharesTopLevelOwner(HWND window, HWND other) {
+  return window && other &&
+         ::GetAncestor(window, GA_ROOTOWNER) == ::GetAncestor(other, GA_ROOTOWNER);
+}
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -25,6 +35,26 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  activation_channel_ =
+      std::make_unique<flutter::EventChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "daviewer/windows_activation", &flutter::StandardMethodCodec::GetInstance());
+  using StreamError = flutter::StreamHandlerError<flutter::EncodableValue>;
+  activation_channel_->SetStreamHandler(
+      std::make_unique<flutter::StreamHandlerFunctions<flutter::EncodableValue>>(
+          [this](const flutter::EncodableValue*,
+                 std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>&& sink)
+              -> std::unique_ptr<StreamError> {
+            activation_sink_ = std::move(sink);
+            activation_state_ = !::IsIconic(GetHandle()) &&
+                                SharesTopLevelOwner(GetHandle(), ::GetForegroundWindow());
+            activation_sink_->Success(flutter::EncodableValue(activation_state_));
+            return nullptr;
+          },
+          [this](const flutter::EncodableValue*) -> std::unique_ptr<StreamError> {
+            activation_sink_.reset();
+            return nullptr;
+          }));
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -39,7 +69,20 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+void FlutterWindow::NotifyActivation(bool active) {
+  if (activation_state_ == active) return;
+  activation_state_ = active;
+  if (activation_sink_) {
+    activation_sink_->Success(flutter::EncodableValue(active));
+  }
+}
+
 void FlutterWindow::OnDestroy() {
+  if (activation_channel_) {
+    activation_channel_->SetStreamHandler(nullptr);
+    activation_channel_.reset();
+  }
+  activation_sink_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -51,6 +94,16 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Activation belongs to the top-level HWND, not Flutter's currently
+  // focused child. WebView2 can take input focus without deactivating the app.
+  if (message == WM_ACTIVATE) {
+    NotifyActivation(!HIWORD(wparam) &&
+                     (LOWORD(wparam) != WA_INACTIVE ||
+                      SharesTopLevelOwner(hwnd, reinterpret_cast<HWND>(lparam))));
+  } else if (message == WM_SIZE) {
+    NotifyActivation(wparam != SIZE_MINIMIZED &&
+                     SharesTopLevelOwner(hwnd, ::GetForegroundWindow()));
+  }
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
@@ -63,7 +116,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 
   switch (message) {
     case WM_FONTCHANGE:
-      flutter_controller_->engine()->ReloadSystemFonts();
+      if (flutter_controller_) flutter_controller_->engine()->ReloadSystemFonts();
       break;
   }
 
