@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show AppExitType;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show ServicesBinding;
 import 'package:video_player/video_player.dart';
 
 Future<void> main() async {
@@ -110,10 +112,10 @@ Future<void> main() async {
     await listener.cancel();
     await server.close(force: true);
     await output.writeAsString(jsonEncode({'ok': true, 'results': results}));
-    exit(0);
+    await ServicesBinding.instance.exitApplication(AppExitType.required);
   } catch (error, trace) {
     await server?.close(force: true);
     await output.writeAsString(jsonEncode({'ok': false, 'error': '$error', 'trace': '$trace'}));
-    exit(1);
+    await ServicesBinding.instance.exitApplication(AppExitType.required, 1);
   }
 }
