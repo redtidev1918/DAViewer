@@ -66,7 +66,9 @@ Future<void> main() async {
       }
     });
     final results = <Map<String, Object>>[];
-    for (final name in ['fixture.mp4', 'fixture.webm']) {
+    final single = Platform.environment['DAVIEWER_PLAYBACK_PROBE_ONLY'];
+    final names = single == null ? ['fixture.mp4', 'fixture.webm'] : [single];
+    for (final name in names) {
       final player = VideoPlayerController.networkUrl(
         Uri.parse('http://127.0.0.1:${server.port}/$name'),
         videoPlayerOptions: VideoPlayerOptions(allowBackgroundPlayback: true),
