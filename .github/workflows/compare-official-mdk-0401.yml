@@ -1,7 +1,7 @@
-name: Check official MDK 0.40.1 against v0.7.7 native bytes
+name: Inspect matching libass and dav1d companion libraries
 on:
   push:
-    branches: [codex/compare-official-mdk-0401]
+    branches: [codex/inspect-ass-dav1d-provenance]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
       - name: Verify official archives and compare selected native members
         run: |
           python3 - <<'PY'
-          import hashlib, io, re, os, tarfile, shutil, subprocess, urllib.request
+          import hashlib, io, re, os, tarfile, shutil, subprocess, urllib.request, tempfile
           from pathlib import Path
           from tempfile import TemporaryDirectory
           expected = {
@@ -30,22 +30,34 @@ jobs:
           }
           assets = {
              "mdk-sdk-apple.tar.xz": "6ee77a449330c90120073a3ff0ffa99a7084b38c0718ee58e5a49ede1fd74ef1",
-             "mdk-sdk-windows-x64-vs2026.7z": "15b37964a57c62edd4abd078c5866cd4ff35f70c0dd1ca1b0a3d463213df8338",
+             "mdk-sdk-windows-x64-vs2026.7z": "423eb21a631ecbf563e30861b7af943c0e8238b09764fa27527f678b2a441254",
           }
           def selected(n):
-              return Path(n).name in expected or re.search(r"(^|/)(?:license|copying|notice)[^/]*$",n,re.I)
+              return Path(n).name in ("libass.dylib","libass.dll","libdav1d.dylib")
           def record(n, data):
               b = Path(n).name
               a = hashlib.sha256(data).hexdigest()
               if b in expected:
                   print("IDENTICAL" if a == expected[b] else "DIFFERENT", n, a)
+                  for raw in sorted(set(re.findall(rb"[ -~]{4,}",data))):
+                      if len(raw)<125 and re.search(rb"(?:libass|FreeType|HarfBuzz|Fribidi|FriBidi|Fontconfig|dav1d|zlib|1\.5\.\d|0\.17\.\d).{0,10}[\d.]{3,}",raw,re.I):
+                          print("LIBRARY VERSION",b,raw.decode("ascii"))
+                  with tempfile.NamedTemporaryFile() as tmp:
+                      tmp.write(data);tmp.flush()
+                      if b.endswith(".dll"): cmd = ["objdump","-p",tmp.name]
+                      else:
+                          tool = next((x for x in ["llvm-objdump","llvm-objdump-20","llvm-objdump-19","llvm-objdump-18","llvm-objdump-17","llvm-objdump-16"] if shutil.which(x)),None)
+                          cmd = [tool,"--macho","--dylibs-used",tmp.name] if tool else None
+                      if cmd:
+                          out = subprocess.run(cmd,text=True,capture_output=True)
+                          print("DIRECT DEPS",b," | ".join(l.strip() for l in out.stdout.splitlines() if re.search(r"\.dylib|\.framework|DLL Name:",l)))
                   if "ffmpeg" in b:
                       for v in sorted(set(re.findall(rb"(?:FFmpeg version )?git-[\d-]{10,15}[-a-z0-9]{7,28}-avbuild",data))):
                           print("FFMPEG VERSION",b,v.decode("ascii"))
               else:
                   print("NOTICE",n,a, " | ".join(data.decode("utf-8","replace").splitlines()[:12])[:1800])
           for name, sha in assets.items():
-              url = "https://github.com/wang-bin/mdk-sdk/releases/download/v0.40.1/" + name
+              url = "https://github.com/wang-bin/mdk-sdk/releases/download/" + ("v0.40.1" if name.endswith(".tar.xz") else "v0.41.0") + "/" + name
               with urllib.request.urlopen(url,timeout=45) as res: data = res.read()
               assert hashlib.sha256(data).hexdigest() == sha
               print("VERIFIED", url, sha)
