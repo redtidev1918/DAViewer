@@ -1,7 +1,7 @@
 name: Verify Windows FFmpeg notice ZIP (no upload)
 on:
   push:
-    branches: [codex/verify-windows-ffmpeg-lgpl]
+    branches: [codex/verify-windows-2022-ffmpeg-lgpl]
 permissions:
   contents: read
 jobs:
@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [windows-latest]
+        runner: [windows-2022]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     defaults:
@@ -23,7 +23,7 @@ jobs:
       - name: Install Flutter action archive dependency
         shell: pwsh
         run: |
-          choco install unzip -y --no-progress
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
           "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
