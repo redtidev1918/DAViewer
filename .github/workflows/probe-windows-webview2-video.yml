@@ -54,27 +54,31 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Could not create VP9 fixture' }
           $env:DAVIEWER_PLAYBACK_PROBE_FIXTURES = $fixture
           $pass = @{}
-          foreach ($name in @('fixture.mp4','fixture.webm')) {
+          foreach ($name in @('plain','fixture.mp4','fixture.webm')) {
             $env:DAVIEWER_PLAYBACK_PROBE_ONLY = $name
             $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT = Join-Path $env:RUNNER_TEMP ("mf-" + $name + ".json")
             $p = Start-Process (Join-Path $native 'daviewer.exe') -WorkingDirectory $native -PassThru
-            if (-not $p.WaitForExit(80000)) {
-              Stop-Process -Id $p.Id -Force
-              Write-Output "$name FAILED (process timed out)"
-              $pass[$name] = $false
-              continue
+            $deadline = [DateTime]::UtcNow.AddSeconds(90)
+            while (-not (Test-Path $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT) -and -not $p.HasExited -and [DateTime]::UtcNow -lt $deadline) {
+              Start-Sleep -Milliseconds 200
             }
             if (-not (Test-Path $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT)) {
-              Write-Output "$name FAILED without result (host exit $($p.ExitCode))"
+              $exit = if ($p.HasExited) { $p.ExitCode } else { 'still running' }
+              Write-Output "$name FAILED without result (host exit $exit)"
               $pass[$name] = $false
               continue
             }
             $result = Get-Content $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT -Raw
             Write-Output "$name RESULT $result"
             $detail = $result | ConvertFrom-Json
-            $pass[$name] = $detail.ok -eq $true -and $detail.results.Count -eq 1 -and $p.ExitCode -eq 0
-            Write-Output "$name STATUS $($pass[$name]); exit=$($p.ExitCode)"
+            $p.Refresh()
+            $close = -not $p.HasExited -and $p.CloseMainWindow()
+            $exited = $close -and $p.WaitForExit(15000)
+            $exit = if ($p.HasExited) { $p.ExitCode } else { 'still running' }
+            $proof = if ($name -eq 'plain') { $detail.control -eq 'plain' } else { $detail.results.Count -eq 1 -and $detail.webview_detached -eq $true }
+            $pass[$name] = $detail.ok -eq $true -and $proof -and $exited -and $exit -eq 0
+            Write-Output "$name STATUS $($pass[$name]); native_close=$close; exit=$exit"
           }
-          if (-not $pass['fixture.mp4'] -or -not $pass['fixture.webm']) {
+          if (-not $pass['plain'] -or -not $pass['fixture.mp4'] -or -not $pass['fixture.webm']) {
             throw 'Windows WebView2 does not pass the full MP4/WebM baseline on this runner'
           }
