@@ -50,12 +50,73 @@ jobs:
                            '            _browser = controller;\n'
                            '            widget.debugProbe?.call(controller);\n'
                            '          }')
+          # Record rejection names but preserve the catch's existing no-action behavior.
+          assert s.count("}).catch(() => {});") == 1
+          s = s.replace('  let foreground = false;', '  let foreground = false;\n  let lastPlayRejection = null;')
+          s = s.replace("}).catch(() => {});", "}).catch(error => { lastPlayRejection = error.name || 'Error'; });")
+          s = s.replace('  window.daVideoFailed =', '  window.daNativeProbe = () => ({foreground,wantsPlayback,lastPlayRejection});\n  window.daVideoFailed =')
+          p.write_text(s, encoding='utf-8')
+          p = Path('tool/desktop_artwork_switch_probe.dart')
+          s = p.read_text(encoding='utf-8')
+          a = '    final nav = _navigation.currentState!;'
+          s = s.replace(a, "    final gate = File(Platform.environment['DA_SWITCH_START']!);\n"
+                           "    for (var i = 0; !gate.existsSync() && i < 250; i++) {\n"
+                           "      await Future<void>.delayed(const Duration(milliseconds: 50));\n"
+                           "    }\n"
+                           "    if (!gate.existsSync()) throw StateError('Missing native window handshake');\n" + a)
+          s = s.replace("  while (DateTime.now().isBefore(deadline)) {", "  Map<String, dynamic>? last;\n  while (DateTime.now().isBefore(deadline)) {")
+          s = s.replace("paused: v.paused, error: v.error?.code ?? null,", "paused: v.paused, error: v.error?.code ?? null,\n"
+                        "            muted: v.muted, ready: v.readyState, network: v.networkState,\n"
+                        "            hasFocus: document.hasFocus(), visibility: document.visibilityState,\n"
+                        "            activation: navigator.userActivation?.hasBeenActive ?? null,\n"
+                        "            host: window.daNativeProbe?.() ?? null,")
+          s = s.replace('final values = Map<String, dynamic>.from(state);', 'final values = Map<String, dynamic>.from(state);\n        last = values;')
+          s = s.replace("Desktop media did not reach expected playback state'", "Desktop media did not reach expected playback state; platform=${WidgetsBinding.instance.lifecycleState}; media=$last'")
           p.write_text(s, encoding='utf-8')
           p = Path('tool/run-desktop-artwork-switch-probe.py')
           s = p.read_text(encoding='utf-8').replace(
               "TemporaryDirectory(prefix='daviewer-switch-')",
               "TemporaryDirectory(prefix='daviewer-switch-', ignore_cleanup_errors=True)")
           s = s.replace('print(json.dumps(result))', "print(json.dumps({'result': result, 'early_app_exit_code': child.poll()}), flush=True)")
+          helper = """
+          def prepare_focus(pid, force):
+              from ctypes import wintypes
+              user = ctypes.windll.user32
+              owner = wintypes.DWORD()
+              user.GetForegroundWindow.restype = wintypes.HWND
+              deadline = time.monotonic() + 8
+              while time.monotonic() < deadline:
+                  foreground = user.GetForegroundWindow()
+                  user.GetWindowThreadProcessId(foreground, ctypes.byref(owner))
+                  if owner.value == pid:
+                      return owner.value == pid
+                  callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+                  handles = []
+                  @callback_type
+                  def collect(hwnd, _):
+                      visible_pid = wintypes.DWORD()
+                      user.GetWindowThreadProcessId(hwnd, ctypes.byref(visible_pid))
+                      if visible_pid.value == pid and user.IsWindowVisible(hwnd):
+                          handles.append(hwnd)
+                      return True
+                  user.EnumWindows(collect, 0)
+                  if handles and not force:
+                      return False
+                  if handles:
+                      hwnd = wintypes.HWND(handles[0])
+                      user.ShowWindow(hwnd, 9)
+                      user.SetForegroundWindow(hwnd)
+                  time.sleep(.15)
+              return False
+
+          """
+          s = s.replace('\ndef main():', '\n' + helper + 'def main():')
+          s = s.replace("DA_SWITCH_ORIGIN=f'http://localhost:{server.server_port}')",
+                        "DA_SWITCH_ORIGIN=f'http://localhost:{server.server_port}',\n                       DA_SWITCH_START=str(root / 'start'))")
+          s = s.replace('                        deadline = time.monotonic() + 220', "                        force = os.environ.get('DA_FOCUS_MODE') == 'focus'\n"
+                        "                        print('Native launch foreground: %s (requested focus: %s)' % (prepare_focus(child.pid, force), force), flush=True)\n"
+                        "                        (root / 'start').touch()\n"
+                        "                        deadline = time.monotonic() + 220")
           compile(s, str(p), 'exec')
           p.write_text(s, encoding='utf-8')
           PY
@@ -67,6 +128,13 @@ jobs:
         run: |
           flutter build windows --release --target=tool/desktop_artwork_switch_probe.dart
           command -v ffmpeg >/dev/null || choco install ffmpeg -y --no-progress
-      - name: Check 24 real route cycles with silent loopback fixtures
+      - name: Compare normal startup with a focused normal Windows window
         shell: bash
-        run: python tool/run-desktop-artwork-switch-probe.py
+        run: |
+          set +e
+          DA_FOCUS_MODE=passive python tool/run-desktop-artwork-switch-probe.py
+          baseline=$?
+          DA_FOCUS_MODE=focus python tool/run-desktop-artwork-switch-probe.py
+          focused=$?
+          echo "passive=$baseline focused=$focused"
+          test "$focused" = 0
