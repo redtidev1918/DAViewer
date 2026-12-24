@@ -79,6 +79,35 @@ jobs:
           s = s.replace('final values = Map<String, dynamic>.from(state);', 'final values = Map<String, dynamic>.from(state);\n        latest = values;')
           s = s.replace("TimeoutException('Desktop media did not reach expected playback state')", "TimeoutException('Desktop media did not reach expected playback state: $latest')")
           p.write_text(s)
+          # A sandboxed macOS app cannot write to the runner's temp dir.
+          s = s.replace("  final output = File(Platform.environment['DA_SWITCH_REPORT']!);", """  final output = File(Platform.environment['DA_SWITCH_REPORT']!);
+            Future<void> report(Map<String, Object?> data) async {
+              final encoded = jsonEncode(data);
+              stdout.writeln('DA_SWITCH_RESULT:$encoded');
+              await stdout.flush();
+              if (Platform.isWindows) await output.writeAsString(encoded, flush: true);
+            }""")
+          s = s.replace("await output.writeAsString(jsonEncode({'passed': true, 'cases': cases}), flush: true);", "await report({'passed': true, 'cases': cases});")
+          s = s.replace("await output.writeAsString(jsonEncode({", "await report({").replace("    }), flush: true);", "    });")
+          p.write_text(s)
+          p = Path('tool/run-desktop-artwork-switch-probe.py')
+          s = p.read_text()
+          s = s.replace("TemporaryDirectory(prefix='daviewer-switch-')", "TemporaryDirectory(prefix='daviewer-switch-', ignore_cleanup_errors=True)")
+          s = s.replace("                            if child.poll() is not None and not report.is_file():", """                            logged = (root / 'app.log').read_bytes().splitlines()
+                                      for line in reversed(logged):
+                                          prefix = b'DA_SWITCH_RESULT:'
+                                          if line.startswith(prefix):
+                                              try:
+                                                  result = json.loads(line[len(prefix):])
+                                              except json.JSONDecodeError:
+                                                  continue
+                                              break
+                                      if result is not None:
+                                          break
+                                      if child.poll() is not None and not report.is_file():""".replace('\n          ', '\n'))
+          s = s.replace("print(json.dumps(result))", "print(json.dumps({'result': result, 'early_app_exit_code': child.poll()}), flush=True)")
+          compile(s, str(p), 'exec')
+          p.write_text(s)
           if os.environ['RUNNER_OS'] == 'macOS':
               p = Path('macos/Runner/Info.plist')
               info = plistlib.loads(p.read_bytes())
