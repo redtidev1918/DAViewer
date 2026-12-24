@@ -2,3 +2,6 @@
 docs/agent-tasks/session-recovery/SPEC.md -text whitespace=cr-at-eol
 # Preserve the exact upstream FFmpeg license bytes on every checkout.
 licenses/FFmpeg-LGPL-2.1.txt text eol=lf
+licenses/libass-ISC.txt text eol=lf
+licenses/dav1d-BSD-2-Clause.txt text eol=lf
+licenses/oneVPL-MIT.txt text eol=lf

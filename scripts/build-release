@@ -91,9 +91,11 @@ case "$RUNNER_OS" in
     # Keep the FFmpeg notices beside the app without modifying its signature.
     cp licenses/FFmpeg-LGPL-2.1.txt "$macos_release_dir/LICENSE-FFmpeg-LGPL-2.1.txt"
     cp licenses/macOS-FFmpeg-NOTICE.txt "$macos_release_dir/macOS-FFmpeg-NOTICE.txt"
-    (cd "$macos_release_dir" && zip -r -y "$macos_zip" DAViewer.app LICENSE-fvp.txt LICENSE-DAViewer.txt LICENSE-FFmpeg-LGPL-2.1.txt macOS-FFmpeg-NOTICE.txt)
+    python scripts/verify-desktop-companion-notices.py stage macos "$macos_release_dir"
+    (cd "$macos_release_dir" && zip -r -y "$macos_zip" DAViewer.app LICENSE-fvp.txt LICENSE-DAViewer.txt LICENSE-FFmpeg-LGPL-2.1.txt macOS-FFmpeg-NOTICE.txt LICENSE-libass.txt LICENSE-dav1d.txt)
     verify_desktop_zip "$macos_release_dir/$macos_zip" "$macos_release_dir"
     python scripts/verify-desktop-ffmpeg-zip.py macos "$macos_release_dir/$macos_zip"
+    python scripts/verify-desktop-companion-notices.py verify macos "$macos_release_dir/$macos_zip"
     cp "$macos_release_dir/$macos_zip" dist/release/
     ;;
   Windows)
@@ -102,9 +104,11 @@ case "$RUNNER_OS" in
     write_desktop_notices "$windows_release_dir"
     cp licenses/FFmpeg-LGPL-2.1.txt "$windows_release_dir/LICENSE-FFmpeg-LGPL-2.1.txt"
     cp licenses/Windows-FFmpeg-NOTICE.txt "$windows_release_dir/Windows-FFmpeg-NOTICE.txt"
+    python scripts/verify-desktop-companion-notices.py stage windows "$windows_release_dir"
     windows_zip="dist/release/DAViewer-v$RELEASE_VERSION-windows.zip"
     powershell -Command "Compress-Archive -Path '$windows_release_dir/*' -DestinationPath '$windows_zip'"
     verify_desktop_zip "$windows_zip" "$windows_release_dir" fvp.dll mdk.dll
     python scripts/verify-desktop-ffmpeg-zip.py windows "$windows_zip"
+    python scripts/verify-desktop-companion-notices.py verify windows "$windows_zip"
     ;;
 esac
