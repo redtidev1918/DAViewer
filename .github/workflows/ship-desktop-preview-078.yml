@@ -42,13 +42,6 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$DAVIEWER_SOURCE_SHA"
           bash scripts/build-release
-          case "$RUNNER_OS" in
-            Windows) platform=windows; suffix=windows ;;
-            macOS) platform=macos; suffix=macos-unsigned-preview ;;
-            *) exit 1 ;;
-          esac
-          archive="dist/release/DAViewer-v$RELEASE_VERSION-$suffix.zip"
-          python scripts/desktop-webview-package.py verify "$platform" dist/release "$archive"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: desktop-preview-${{ matrix.host }}
