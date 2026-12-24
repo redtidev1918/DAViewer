@@ -104,7 +104,7 @@ jobs:
                                               break
                                       if result is not None:
                                           break
-                                      if child.poll() is not None and not report.is_file():""".replace('\n          ', '\n'))
+                                      if child.poll() is not None and not report.is_file():""")
           s = s.replace("print(json.dumps(result))", "print(json.dumps({'result': result, 'early_app_exit_code': child.poll()}), flush=True)")
           compile(s, str(p), 'exec')
           p.write_text(s)
