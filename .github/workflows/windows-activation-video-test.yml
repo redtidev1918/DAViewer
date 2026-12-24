@@ -57,8 +57,8 @@ jobs:
               "    trace.push({label, dt: Math.round(performance.now()), foreground, wantsPlayback, applyingHostPause, paused: video.paused, ...details});",
               "    if (trace.length > 24) trace.shift();",
               "  };",
-              "  for (const t of ['pointerdown','pointerup','click','keydown']) {",
-              "    document.addEventListener(t, e => record(t, {target:e.target.id || e.target.localName, trusted:e.isTrusted}), true);",
+              "  for (const t of ['pointerdown','pointerup','click','dblclick','keydown']) {",
+              "    document.addEventListener(t, e => record(t, {target:e.target.id || e.target.localName, trusted:e.isTrusted, detail:e.detail}), true);",
               "  }",
               "  for (const t of ['play','playing','pause','suspend','waiting']) video.addEventListener(t, () => record(t), true);",
               "  window.daIntentProbe = () => ({foreground,wantsPlayback,applyingHostPause,trace});",
@@ -91,7 +91,7 @@ jobs:
           s = s.replace("Desktop media did not reach expected playback state'", "Desktop media did not reach expected playback state; platform=${WidgetsBinding.instance.lifecycleState}; media=$last'")
           # Read the existing Play button bounds only; do not call click() from JS.
           helper = '\n'.join([
-              "Future<bool> _playWithMouse(InAppWebViewController web, GlobalKey target) async {",
+              "Future<bool> _playWithMouse(InAppWebViewController web, GlobalKey target, String clickId) async {",
               "  final state = await _waitFor(web, (s) => s['paused'] == false ||",
               "      (s['prompt'] == true && (s['ready'] as num) >= 2));",
               "  if (state['paused'] == false) return false;",
@@ -102,7 +102,7 @@ jobs:
               "    box.size.height * (state['promptY'] as num),",
               "  ));",
               "  final scale = View.of(context).devicePixelRatio;",
-              "  await _nativeCommand({'x': point.dx * scale, 'y': point.dy * scale});",
+              "  await _nativeCommand({'x': point.dx * scale, 'y': point.dy * scale, 'id': clickId});",
               "  return true;",
               "}",
               "",
@@ -125,8 +125,8 @@ jobs:
           s = s.replace("              url: '$origin/fixture.$format',", "              key: target,\n              url: '$origin/fixture.$format',")
           marker = '      final played = await _waitFor'
           assert s.count(marker) == 1
-          s = s.replace(marker, "      final gesture = await _playWithMouse(web, target);\n      var resumeGesture = false;\n" + marker)
-          s = s.replace("        await _waitFor(web, (s) => s['paused'] == false);", "        resumeGesture = await _playWithMouse(web, target);\n        await _waitFor(web, (s) => s['paused'] == false);")
+          s = s.replace(marker, "      final gesture = await _playWithMouse(web, target, '$index-start');\n      var resumeGesture = false;\n" + marker)
+          s = s.replace("        await _waitFor(web, (s) => s['paused'] == false);", "        resumeGesture = await _playWithMouse(web, target, '$index-cover-return');\n        await _waitFor(web, (s) => s['paused'] == false);")
           marker = '      if (index == 0) {'
           assert s.count(marker) == 1
           focus_check = '\n'.join([
@@ -135,7 +135,7 @@ jobs:
               "        await _nativeCommand({'focus': 'other'});",
               "        await _waitFor(web, (s) => s['paused'] == true);",
               "        await _nativeCommand({'focus': 'return'});",
-              "        focusResumeGesture = await _playWithMouse(web, target);",
+              "        focusResumeGesture = await _playWithMouse(web, target, '$index-foreign-return');",
               "        await _waitFor(web, (s) => s['paused'] == false);",
               "      }",
               "",
@@ -190,6 +190,7 @@ jobs:
           helper2 = """
           _foreign_window = None
           _fixture_window = None
+          _seen_clicks = set()
 
           def primary_fixture_window(pid):
               from ctypes import wintypes
@@ -249,6 +250,10 @@ jobs:
               raise RuntimeError('Native top-level focus switch did not take effect: ' + target)
 
           def click_native_player(pid, point):
+              click_id = point['id']
+              if click_id in _seen_clicks:
+                  raise RuntimeError('Duplicate native click request: ' + click_id)
+              _seen_clicks.add(click_id)
               from ctypes import wintypes
               user = ctypes.windll.user32
               user.GetForegroundWindow.restype = wintypes.HWND
@@ -265,6 +270,7 @@ jobs:
               if not user.SetCursorPos(x, y):
                   raise RuntimeError('Cannot move the mouse on this CI desktop')
               time.sleep(.25)
+              print('Native pointer press+release ' + click_id, flush=True)
               user.mouse_event(2, 0, 0, 0, 0)
               user.mouse_event(4, 0, 0, 0, 0)
               time.sleep(.08)
