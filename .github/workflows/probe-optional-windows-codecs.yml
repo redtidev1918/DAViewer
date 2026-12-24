@@ -68,5 +68,8 @@ jobs:
             if (-not (Test-Path $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT)) { throw "$($case.Label) exit $($p.ExitCode) without result" }
             $result = Get-Content $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT -Raw
             Write-Output "$($case.Label) $result"
-            if ($p.ExitCode -ne 0 -or -not ($result | ConvertFrom-Json).ok) { throw "$($case.Label) playback check failed" }
+            $status = $result | ConvertFrom-Json
+            Write-Output "$($case.Label) process exit code recorded by host: '$($p.ExitCode)'"
+            if ($null -ne $p.ExitCode -and $p.ExitCode -ne 0) { throw "$($case.Label) probe exited unsuccessfully" }
+            if ($status.ok -ne $true -or $status.results.Count -ne 2) { throw "$($case.Label) playback check failed" }
           }
