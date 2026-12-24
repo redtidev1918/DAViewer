@@ -1,0 +1,164 @@
+name: Diagnose Windows artwork switch crash (no upload)
+on:
+  push:
+    branches: [codex/windows-daviewer-180-diagnostics]
+permissions:
+  contents: read
+jobs:
+  switch-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare Windows unzip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: 3.47.1
+          cache: true
+      - name: Enable the probe only in the temporary checkout
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import plistlib
+          from pathlib import Path
+          p = Path('pubspec.yaml')
+          s = p.read_text()
+          assert s.count('  fvp: 0.40.0\n') == 1
+          p.write_text(s.replace('  fvp: 0.40.0\n', ''))
+          p = Path('lib/features/artwork/desktop_artwork_video.dart')
+          s = p.read_text()
+          assert s.count('super.key, required this.url, this.aspectRatio}') == 1
+          s = s.replace('super.key, required this.url, this.aspectRatio}', 'super.key, required this.url, this.aspectRatio, this.debugProbe}')
+          s = s.replace('  final double? aspectRatio;', '  final double? aspectRatio;\n  final ValueChanged<InAppWebViewController>? debugProbe;')
+          old = '          if (mounted && generation == _generation) _browser = controller;'
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, '          if (mounted && generation == _generation) {\n'
+                                     '            _browser = controller;\n'
+                                     '            widget.debugProbe?.call(controller);\n'
+                                     '          }'))
+          p = Path('lib/features/artwork/desktop_artwork_video.dart')
+          s = p.read_text()
+          old_play = """      video.play().then(() => {
+                  if (!foreground) video.pause();
+                }).catch(() => {});"""
+          # Match the committed Dart HTML independent of Python indentation.
+          old_play = '\n'.join(line.lstrip() for line in old_play.splitlines())
+          lo = s.index('      video.play().then(')
+          hi = s.index('}).catch(() => {});', lo) + len('}).catch(() => {});')
+          assert '\n'.join(line.lstrip() for line in s[lo:hi].splitlines()) == old_play
+          s = s[:lo] + """      video.play().then(() => {
+                  if (!foreground) video.pause();
+                }).catch(async error => {
+                  lastPlayError = error.name || 'play';
+                  if (error.name !== 'NotAllowedError' || !foreground || !wantsPlayback || video.muted) return;
+                  video.muted = true;
+                  try {
+                    await video.play();
+                    if (!foreground) video.pause();
+                  } catch (retryError) {
+                    lastPlayError = retryError.name || 'muted-play';
+                  }
+                });""" + s[hi:]
+          s = s.replace('  let foreground = false;', "  let foreground = false;\n  let lastPlayError = null;")
+          s = s.replace('  window.daVideoFailed =', '  window.daPlaybackProbe = () => ({foreground, wantsPlayback, lastPlayError, muted: video.muted, ready: video.readyState});\n  window.daVideoFailed =')
+          p.write_text(s)
+          p = Path('tool/desktop_artwork_switch_probe.dart')
+          s = p.read_text()
+          s = s.replace('  while (DateTime.now().isBefore(deadline)) {', '  Map<String, dynamic>? latest;\n  while (DateTime.now().isBefore(deadline)) {')
+          s = s.replace('paused: v.paused, error: v.error?.code ?? null,', 'paused: v.paused, error: v.error?.code ?? null, playbackProbe: window.daPlaybackProbe?.(),')
+          s = s.replace('final values = Map<String, dynamic>.from(state);', 'final values = Map<String, dynamic>.from(state);\n        latest = values;')
+          s = s.replace("TimeoutException('Desktop media did not reach expected playback state')", "TimeoutException('Desktop media did not reach expected playback state: $latest')")
+          p.write_text(s)
+          # A sandboxed macOS app cannot write to the runner's temp dir.
+          s = s.replace("  final output = File(Platform.environment['DA_SWITCH_REPORT']!);", """  final output = File(Platform.environment['DA_SWITCH_REPORT']!);
+            Future<void> report(Map<String, Object?> data) async {
+              final encoded = jsonEncode(data);
+              stdout.writeln('DA_SWITCH_RESULT:$encoded');
+              await stdout.flush();
+              if (Platform.isWindows) await output.writeAsString(encoded, flush: true);
+            }""")
+          s = s.replace("await output.writeAsString(jsonEncode({'passed': true, 'cases': cases}), flush: true);", "await report({'passed': true, 'cases': cases});")
+          s = s.replace("await output.writeAsString(jsonEncode({", "await report({").replace("    }), flush: true);", "    });")
+          p.write_text(s)
+          p = Path('tool/run-desktop-artwork-switch-probe.py')
+          s = p.read_text()
+          s = s.replace("TemporaryDirectory(prefix='daviewer-switch-')", "TemporaryDirectory(prefix='daviewer-switch-', ignore_cleanup_errors=True)")
+          s = s.replace("                            if child.poll() is not None and not report.is_file():", """                            logged = (root / 'app.log').read_bytes().splitlines()
+                                      for line in reversed(logged):
+                                          prefix = b'DA_SWITCH_RESULT:'
+                                          if line.startswith(prefix):
+                                              try:
+                                                  result = json.loads(line[len(prefix):])
+                                              except json.JSONDecodeError:
+                                                  continue
+                                              break
+                                      if result is not None:
+                                          break
+                                      if child.poll() is not None and not report.is_file():""")
+          s = s.replace("print(json.dumps(result))", "print(json.dumps({'result': result, 'early_app_exit_code': child.poll()}), flush=True)")
+          compile(s, str(p), 'exec')
+          p.write_text(s)
+          if os.environ['RUNNER_OS'] == 'macOS':
+              p = Path('macos/Runner/Info.plist')
+              info = plistlib.loads(p.read_bytes())
+              info.setdefault('NSAppTransportSecurity', {})['NSAllowsLocalNetworking'] = True
+              p.write_bytes(plistlib.dumps(info, sort_keys=False))
+          PY
+          flutter pub get
+          if grep -q '^  fvp:' pubspec.lock; then echo 'Unexpected fvp'; exit 1; fi
+      - name: Build the real player widget in a desktop fixture application
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            flutter build windows --release --target=tool/desktop_artwork_switch_probe.dart
+            command -v ffmpeg >/dev/null || choco install ffmpeg -y --no-progress
+          else
+            flutter build macos --release --target=tool/desktop_artwork_switch_probe.dart
+            command -v ffmpeg >/dev/null || brew install ffmpeg
+          fi
+      - name: Enable native crash logging on this ephemeral runner
+        shell: pwsh
+        run: |
+          $dumpDir = Join-Path $env:RUNNER_TEMP 'daviewer-local-dumps'
+          New-Item -ItemType Directory -Path $dumpDir | Out-Null
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\daviewer.exe'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpFolder -PropertyType ExpandString -Value $dumpDir -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpType -PropertyType DWord -Value 1 -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpCount -PropertyType DWord -Value 3 -Force | Out-Null
+          "DAVIEWER_DIAGNOSTIC_START=$([DateTime]::UtcNow.ToString('o'))" >> $env:GITHUB_ENV
+      - name: Exercise 24 play and return cycles with network fixtures
+        shell: bash
+        run: python tool/run-desktop-artwork-switch-probe.py
+      - name: Read application fault and native stack without uploading dumps
+        if: always()
+        shell: pwsh
+        run: |
+          if (-not $env:DAVIEWER_DIAGNOSTIC_START) { return }
+          Start-Sleep -Seconds 8
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000,1001; StartTime=([DateTime]::Parse($env:DAVIEWER_DIAGNOSTIC_START)).ToLocalTime()} -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match 'daviewer\.exe' } |
+            Select-Object -First 6 -Property TimeCreated, Id, Message |
+            Format-List
+          $dumpDir = Join-Path $env:RUNNER_TEMP 'daviewer-local-dumps'
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+          $dump = Get-ChildItem $dumpDir -Filter '*.dmp' | Sort-Object LastWriteTime | Select-Object -Last 1
+          if ($null -ne $dump -and (Test-Path $kit)) {
+            $local = Join-Path $PWD 'build/windows/x64/runner/Release'
+            $pluginSymbols = Join-Path $PWD 'build/windows/x64/plugins/flutter_inappwebview_windows/Release'
+            $symbolCache = Join-Path $env:RUNNER_TEMP 'daviewer-symbols'
+            & $kit -z $dump.FullName -y "$local;$pluginSymbols;srv*$symbolCache*https://msdl.microsoft.com/download/symbols" -c '.exr -1; .ecxr; kpn 20; lm m flutter*; lm m daviewer*; q'
+          } else {
+            Write-Output "Debugging Tools installed: $(Test-Path $kit); local dump captured: $($null -ne $dump)"
+          }
+          Remove-Item $dumpDir -Recurse -Force -ErrorAction SilentlyContinue
