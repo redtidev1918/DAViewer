@@ -4,6 +4,8 @@ on:
     branches: [codex/windows-activation-video-candidate]
     paths:
       - '.github/workflows/windows-activation-video-test.yml'
+      - 'windows/runner/**'
+      - 'lib/features/artwork/desktop_artwork_video.dart'
 permissions:
   contents: read
 jobs:
@@ -49,6 +51,9 @@ jobs:
                            '            _browser = controller;\n'
                            '            widget.debugProbe?.call(controller);\n'
                            '          }')
+          sync = "'window.daSetVisible?.($visible)'"
+          assert s.count(sync) == 1
+          s = s.replace(sync, ''''window.daNativeActivationProbe = {top: ${_windowsActivation?.active.value}, visible: $visible, covered: $_covered}; window.daSetVisible?.($visible)' ''')
           p.write_text(s, encoding='utf-8')
           p = Path('tool/desktop_artwork_switch_probe.dart')
           s = p.read_text(encoding='utf-8')
@@ -63,6 +68,7 @@ jobs:
                         "            muted: v.muted, ready: v.readyState, network: v.networkState,\n"
                         "            hasFocus: document.hasFocus(), visibility: document.visibilityState,\n"
                         "            activation: navigator.userActivation?.hasBeenActive ?? null,\n"
+                        "            appActivation: window.daNativeActivationProbe ?? null,\n"
                         "            prompt: document.querySelector('#start')?.hidden === false,\n"
                         "            promptX: (()=>{const b=document.querySelector('#start')?.getBoundingClientRect();return b ? (b.left+b.width/2)/innerWidth : null;})(),\n"
                         "            promptY: (()=>{const b=document.querySelector('#start')?.getBoundingClientRect();return b ? (b.top+b.height/2)/innerHeight : null;})(),")
@@ -224,6 +230,17 @@ jobs:
               time.sleep(.25)
               user.mouse_event(2, 0, 0, 0, 0)
               user.mouse_event(4, 0, 0, 0, 0)
+              time.sleep(.08)
+              fg = user.GetForegroundWindow()
+              user.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+              user.GetAncestor.restype = wintypes.HWND
+              klass = ctypes.create_unicode_buffer(256)
+              user.GetClassNameW(wintypes.HWND(fg), klass, 256)
+              user.GetWindowThreadProcessId(wintypes.HWND(fg), ctypes.byref(owner))
+              print('After native click: same_top=%s same_process=%s window_class=%s' %
+                    (user.GetAncestor(wintypes.HWND(fg), 3) == user.GetAncestor(wintypes.HWND(hwnd), 3),
+                     owner.value == pid, klass.value),
+                    flush=True)
 
           """
           s = s.replace('\ndef main():', '\n' + helper2 + 'def main():')
