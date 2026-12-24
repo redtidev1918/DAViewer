@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c67595cf8a0c52650f19c6cca60946577e5b13a2
+          ref: dc16f976e771fa01910d221dfbc099fc3802030f
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -32,7 +32,7 @@ jobs:
       - name: Wire a passive controller tap to read actual media states
         shell: bash
         run: |
-          test "$(git rev-parse HEAD)" = c67595cf8a0c52650f19c6cca60946577e5b13a2
+          test "$(git rev-parse HEAD)" = dc16f976e771fa01910d221dfbc099fc3802030f
           grep -F 'project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);' windows/runner/main.cpp
           mkdir -p tool
           cp _isolated_probe_source/tool/{desktop_artwork_switch_probe.dart,run-desktop-artwork-switch-probe.py} tool/
@@ -50,11 +50,6 @@ jobs:
                            '            _browser = controller;\n'
                            '            widget.debugProbe?.call(controller);\n'
                            '          }')
-          # Record rejection names but preserve the catch's existing no-action behavior.
-          assert s.count("}).catch(() => {});") == 1
-          s = s.replace('  let foreground = false;', '  let foreground = false;\n  let lastPlayRejection = null;')
-          s = s.replace("}).catch(() => {});", "}).catch(error => { lastPlayRejection = error.name || 'Error'; });")
-          s = s.replace('  window.daVideoFailed =', '  window.daNativeProbe = () => ({foreground,wantsPlayback,lastPlayRejection});\n  window.daVideoFailed =')
           p.write_text(s, encoding='utf-8')
           p = Path('tool/desktop_artwork_switch_probe.dart')
           s = p.read_text(encoding='utf-8')
@@ -69,9 +64,44 @@ jobs:
                         "            muted: v.muted, ready: v.readyState, network: v.networkState,\n"
                         "            hasFocus: document.hasFocus(), visibility: document.visibilityState,\n"
                         "            activation: navigator.userActivation?.hasBeenActive ?? null,\n"
-                        "            host: window.daNativeProbe?.() ?? null,")
+                        "            prompt: document.querySelector('#start')?.hidden === false,\n"
+                        "            promptX: (()=>{const b=document.querySelector('#start')?.getBoundingClientRect();return b ? (b.left+b.width/2)/innerWidth : null;})(),\n"
+                        "            promptY: (()=>{const b=document.querySelector('#start')?.getBoundingClientRect();return b ? (b.top+b.height/2)/innerHeight : null;})(),")
           s = s.replace('final values = Map<String, dynamic>.from(state);', 'final values = Map<String, dynamic>.from(state);\n        last = values;')
           s = s.replace("Desktop media did not reach expected playback state'", "Desktop media did not reach expected playback state; platform=${WidgetsBinding.instance.lifecycleState}; media=$last'")
+          # Read the existing Play button bounds only; do not call click() from JS.
+          helper = '\n'.join([
+              "Future<bool> _playWithMouse(InAppWebViewController web, GlobalKey target) async {",
+              "  final state = await _waitFor(web, (s) => s['paused'] == false ||",
+              "      (s['prompt'] == true && (s['ready'] as num) >= 2));",
+              "  if (state['paused'] == false) return false;",
+              "  final context = target.currentContext!;",
+              "  final box = context.findRenderObject()! as RenderBox;",
+              "  final point = box.localToGlobal(Offset(",
+              "    box.size.width * (state['promptX'] as num),",
+              "    box.size.height * (state['promptY'] as num),",
+              "  ));",
+              "  final scale = View.of(context).devicePixelRatio;",
+              "  final marker = File(Platform.environment['DA_CLICK_REQUEST']!);",
+              "  final reply = File(Platform.environment['DA_CLICK_REPLY']!);",
+              "  if (reply.existsSync()) reply.deleteSync();",
+              "  await marker.writeAsString(jsonEncode({'x': point.dx * scale, 'y': point.dy * scale}), flush: true);",
+              "  for (var attempt = 0; attempt < 80 && !reply.existsSync(); ++attempt) {",
+              "    await Future<void>.delayed(const Duration(milliseconds: 50));",
+              "  }",
+              "  if (!reply.existsSync()) throw StateError('Native click was not delivered');",
+              "  return true;",
+              "}",
+              "",
+          ])
+          s = s.replace('Future<Map<String, dynamic>> _waitFor(', helper + '\nFuture<Map<String, dynamic>> _waitFor(')
+          s = s.replace('      final opened = nav.push', '      final target = GlobalKey();\n      final opened = nav.push')
+          s = s.replace("              url: '$origin/fixture.$format',", "              key: target,\n              url: '$origin/fixture.$format',")
+          marker = '      final played = await _waitFor'
+          assert s.count(marker) == 1
+          s = s.replace(marker, "      final gesture = await _playWithMouse(web, target);\n      var resumeGesture = false;\n" + marker)
+          s = s.replace("        await _waitFor(web, (s) => s['paused'] == false);", "        resumeGesture = await _playWithMouse(web, target);\n        await _waitFor(web, (s) => s['paused'] == false);")
+          s = s.replace("'width': played['width'],", "'width': played['width'],\n        'activation': played['activation'],\n        'muted': played['muted'],\n        'gesture': gesture,\n        'resumeGesture': resumeGesture,")
           p.write_text(s, encoding='utf-8')
           p = Path('tool/run-desktop-artwork-switch-probe.py')
           s = p.read_text(encoding='utf-8').replace(
@@ -117,6 +147,51 @@ jobs:
                         "                        print('Native launch foreground: %s (requested focus: %s)' % (prepare_focus(child.pid, force), force), flush=True)\n"
                         "                        (root / 'start').touch()\n"
                         "                        deadline = time.monotonic() + 220")
+          helper2 = """
+          def click_native_player(pid, point):
+              from ctypes import wintypes
+              user = ctypes.windll.user32
+              user.GetForegroundWindow.restype = wintypes.HWND
+              owner = wintypes.DWORD()
+              hwnd = user.GetForegroundWindow()
+              user.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+              if owner.value != pid:
+                  raise RuntimeError('Refusing to click a window not owned by fixture process')
+              origin = wintypes.POINT(0, 0)
+              if not user.ClientToScreen(wintypes.HWND(hwnd), ctypes.byref(origin)):
+                  raise RuntimeError('Cannot find client coordinates of fixture app')
+              x, y = origin.x + int(point['x']), origin.y + int(point['y'])
+              if not user.SetCursorPos(x, y):
+                  raise RuntimeError('Cannot move the mouse on this CI desktop')
+              time.sleep(.25)
+              user.mouse_event(2, 0, 0, 0, 0)
+              user.mouse_event(4, 0, 0, 0, 0)
+
+          """
+          s = s.replace('\ndef main():', '\n' + helper2 + 'def main():')
+          s = s.replace("DA_SWITCH_START=str(root / 'start'))", "DA_SWITCH_START=str(root / 'start'),\n"
+                        "                       DA_CLICK_REQUEST=str(root / 'click.json'),\n"
+                        "                       DA_CLICK_REPLY=str(root / 'clicked'))")
+          marker = '                            if report.is_file():'
+          assert s.count(marker) == 1
+          click_lines = [
+              "click = root / 'click.json'",
+              "if click.is_file() and os.environ.get('DA_GESTURE_MODE') == 'native':",
+              "    try:",
+              "        point = json.loads(click.read_text(encoding='utf-8'))",
+              "    except json.JSONDecodeError:",
+              "        point = None",
+              "    if point is not None:",
+              "        click.unlink()",
+              "        click_native_player(child.pid, point)",
+              "        (root / 'clicked').touch()",
+          ]
+          s = s.replace(marker, ''.join('                            ' + line + '\n' for line in click_lines) + marker)
+          s = s.replace("                        if win:\n                            close_windows_window(child.pid)",
+                        "                        if os.environ.get('DA_GESTURE_MODE') == 'native':\n"
+                        "                            if not any(case['gesture'] for case in result['cases']) or not all(not case['muted'] and (not case['gesture'] or case['activation']) for case in result['cases']):\n"
+                        "                                raise RuntimeError('Playback did not retain real user activation and unmuted state')\n"
+                        "                        if win:\n                            close_windows_window(child.pid)")
           compile(s, str(p), 'exec')
           p.write_text(s, encoding='utf-8')
           PY
@@ -128,13 +203,7 @@ jobs:
         run: |
           flutter build windows --release --target=tool/desktop_artwork_switch_probe.dart
           command -v ffmpeg >/dev/null || choco install ffmpeg -y --no-progress
-      - name: Compare normal startup with a focused normal Windows window
+      - name: Check native mouse gesture on the real unmuted Play prompt
         shell: bash
         run: |
-          set +e
-          DA_FOCUS_MODE=passive python tool/run-desktop-artwork-switch-probe.py
-          baseline=$?
-          DA_FOCUS_MODE=focus python tool/run-desktop-artwork-switch-probe.py
-          focused=$?
-          echo "passive=$baseline focused=$focused"
-          test "$focused" = 0
+          DA_FOCUS_MODE=focus DA_GESTURE_MODE=native python tool/run-desktop-artwork-switch-probe.py
