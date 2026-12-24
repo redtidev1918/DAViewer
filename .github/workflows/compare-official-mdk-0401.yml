@@ -1,7 +1,7 @@
 name: Inspect matching libass and dav1d companion libraries
 on:
   push:
-    branches: [codex/inspect-ass-dav1d-provenance]
+    branches: [codex/verify-windows-libass-version]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
       - name: Verify official archives and compare selected native members
         run: |
           python3 - <<'PY'
-          import hashlib, io, re, os, tarfile, shutil, subprocess, urllib.request, tempfile
+          import hashlib, io, re, os, tarfile, shutil, subprocess, urllib.request, tempfile, struct
           from pathlib import Path
           from tempfile import TemporaryDirectory
           expected = {
@@ -29,16 +29,35 @@ jobs:
              "mdk-r3d.dll": "2db9532072dbd6f7a7c9fafb9482f734660da1b6f94cb6a40e43400d71f1297c",
           }
           assets = {
-             "mdk-sdk-apple.tar.xz": "6ee77a449330c90120073a3ff0ffa99a7084b38c0718ee58e5a49ede1fd74ef1",
              "mdk-sdk-windows-x64-vs2026.7z": "423eb21a631ecbf563e30861b7af943c0e8238b09764fa27527f678b2a441254",
           }
           def selected(n):
-              return Path(n).name in ("libass.dylib","libass.dll","libdav1d.dylib")
+              return Path(n).name == "libass.dll"
           def record(n, data):
               b = Path(n).name
               a = hashlib.sha256(data).hexdigest()
               if b in expected:
                   print("IDENTICAL" if a == expected[b] else "DIFFERENT", n, a)
+                  pe, = struct.unpack_from("<I",data,0x3c)
+                  count, = struct.unpack_from("<H",data,pe+6)
+                  size, = struct.unpack_from("<H",data,pe+20)
+                  opt=pe+24
+                  assert struct.unpack_from("<H",data,opt)[0]==0x20b
+                  def off(rva):
+                      for i in range(count):
+                          _,n,va,s,p=struct.unpack_from("<8sIIII",data,opt+size+40*i)
+                          if va<=rva<va+max(n,s): return p+rva-va
+                      raise ValueError(rva)
+                  table=off(struct.unpack_from("<I",data,opt+112)[0])
+                  _, _, _, _, _, _, _, named, funcs, names, ords = struct.unpack_from("<IIHHIIIIIII",data,table)
+                  for i in range(named):
+                      p=off(struct.unpack_from("<I",data,off(names)+4*i)[0])
+                      end=data.index(bytes(1),p)
+                      if data[p:end]!=b"ass_library_version":continue
+                      j,=struct.unpack_from("<H",data,off(ords)+2*i)
+                      p=off(struct.unpack_from("<I",data,off(funcs)+4*j)[0])
+                      native=data[p:p+6];assert native[0]==0xb8 and native[5]==0xc3,native.hex()
+                      print("LIBASS EXPORTED VERSION", hex(struct.unpack_from("<I",native,1)[0]),native.hex())
                   for raw in sorted(set(re.findall(rb"[ -~]{4,}",data))):
                       if len(raw)<125 and re.search(rb"(?:libass|FreeType|HarfBuzz|Fribidi|FriBidi|Fontconfig|dav1d|zlib|1\.5\.\d|0\.17\.\d).{0,10}[\d.]{3,}",raw,re.I):
                           print("LIBRARY VERSION",b,raw.decode("ascii"))
