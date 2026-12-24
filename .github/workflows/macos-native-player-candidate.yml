@@ -32,6 +32,23 @@ jobs:
             assets/ci-player-probe.mp4
           python3 - <<'PY'
           from pathlib import Path
+          import plistlib
+          info = Path('macos/Runner/Info.plist')
+          plist = plistlib.loads(info.read_bytes())
+          ats = plist.setdefault('NSAppTransportSecurity', {})
+          ats['NSAllowsLocalNetworking'] = True  # synthetic localhost fixture only
+          info.write_bytes(plistlib.dumps(plist, sort_keys=False))
+          probe = Path('lib/_ci_macos_candidate_playback_probe.dart')
+          psrc = probe.read_text()
+          old = "  final player = VideoPlayerController.asset('assets/ci-player-probe.mp4');"
+          assert psrc.count(old) == 1
+          probe.write_text(psrc.replace(old, """  final url = Platform.environment['DAVIEWER_CI_PLAYER_URL'];
+            final player = url == null
+                ? VideoPlayerController.asset('assets/ci-player-probe.mp4')
+                : VideoPlayerController.networkUrl(
+                    Uri.parse(url),
+                    videoPlayerOptions: VideoPlayerOptions(allowBackgroundPlayback: true),
+                  );"""))
           p = Path('pubspec.yaml')
           s = p.read_text()
           dep = '  fvp: 0.40.0\n'
@@ -100,10 +117,63 @@ jobs:
               for link in links.splitlines():
                   if link[:1].isspace() and prohibited.search(link.strip()):
                       raise SystemExit('Unexpected native dependency: '+link)
+          from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+          from threading import Thread
+          body = Path('assets/ci-player-probe.mp4').read_bytes()
+          requests = []
+          class MediaHandler(BaseHTTPRequestHandler):
+              def do_HEAD(self):
+                  self.send_media(False)
+              def do_GET(self):
+                  self.send_media(True)
+              def send_media(self, payload):
+                  if self.path != '/probe.mp4':
+                      self.send_error(404)
+                      return
+                  first, last = 0, len(body) - 1
+                  byte_range = self.headers.get('Range')
+                  if byte_range is not None:
+                      match = re.fullmatch(r'bytes=(\d+)-(\d*)', byte_range)
+                      if not match:
+                          self.send_error(416)
+                          return
+                      first = int(match[1])
+                      last = min(last, int(match[2])) if match[2] else last
+                      if not 0 <= first <= last:
+                          self.send_error(416)
+                          return
+                  self.send_response(206 if byte_range else 200)
+                  self.send_header('Content-Type', 'video/mp4')
+                  self.send_header('Accept-Ranges', 'bytes')
+                  self.send_header('Content-Length', str(last-first+1))
+                  if byte_range:
+                      self.send_header('Content-Range', f'bytes {first}-{last}/{len(body)}')
+                  self.end_headers()
+                  if payload:
+                      requests.append((first,last))
+                      try:
+                          self.wfile.write(body[first:last+1])
+                      except (BrokenPipeError, ConnectionResetError):
+                          pass
           env = dict(os.environ, DAVIEWER_CI_PLAYER_PROBE='1')
-          run = subprocess.run([str(binary)], env=env, capture_output=True, text=True, timeout=55)
-          print(run.stdout)
-          print(run.stderr)
-          if run.returncode or 'DAVIEWER_MACOS_NATIVE_PLAYBACK=PASS' not in run.stdout:
-              raise SystemExit('Packaged application did not pass playback and seek')
+          def probe(label, environment):
+              run = subprocess.run([str(binary)], env=environment, capture_output=True, text=True, timeout=55)
+              print(label)
+              print(run.stdout)
+              print(run.stderr)
+              if run.returncode or 'DAVIEWER_MACOS_NATIVE_PLAYBACK=PASS' not in run.stdout:
+                  raise SystemExit(f'{label}: unpacked application did not pass playback and seek')
+          probe('embedded MP4', env)
+          with ThreadingHTTPServer(('127.0.0.1',0), MediaHandler) as server:
+              thread = Thread(target=server.serve_forever, daemon=True)
+              thread.start()
+              try:
+                  probe('loopback network MP4', dict(env, DAVIEWER_CI_PLAYER_URL=
+                        f'http://localhost:{server.server_port}/probe.mp4'))
+              finally:
+                  server.shutdown()
+                  thread.join(timeout=5)
+          if not requests:
+              raise SystemExit('No loopback media was requested')
+          print(f'DAVIEWER_MACOS_NETWORK_PLAYBACK=PASS ({len(requests)} requests)')
           PY
