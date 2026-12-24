@@ -148,16 +148,19 @@ jobs:
           from pathlib import Path
           p = Path('tool/run-desktop-artwork-switch-probe.py')
           s = p.read_text(encoding='utf-8')
-          old = "child = subprocess.Popen([str(executable)], cwd=executable.parent,"
-          new = """
-                    debugger = env['DAVIEWER_TEST_CDB']
-                    cmds = 'sxd -c2 ".exr -1; .ecxr; kpn 25; lm m flutter*; lm m daviewer*; qd" av; g'
-                    args = [debugger, '-G', '-y', env['DAVIEWER_TEST_SYMS'], '-c', cmds, str(executable)]
-                    child = subprocess.Popen(args, cwd=executable.parent,""".lstrip("\n")
-          assert s.count(old) == 1
-          s = s.replace('                    ' + old, new)
-          if old in s:
-              raise RuntimeError('Debugger did not replace the original launched process')
+          import re
+          def with_debugger(match):
+              indent = match[1]
+              lines = [
+                  "debugger = env['DAVIEWER_TEST_CDB']",
+                  "commands = root / 'debugger.txt'",
+                  """commands.write_text('sxd -c2 ".exr -1; .ecxr; kpn 25; lm m flutter*; lm m daviewer*; qd" av\\ng\\n', encoding='ascii')""",
+                  "args = [debugger, '-G', '-y', env['DAVIEWER_TEST_SYMS'], '-cf', str(commands), str(executable)]",
+                  "child = subprocess.Popen(args, cwd=executable.parent,",
+              ]
+              return '\n'.join(indent + line for line in lines)
+          s, n = re.subn(r'^([ ]+)child = subprocess\.Popen\(\[str\(executable\)\], cwd=executable\.parent,', with_debugger, s, flags=re.M)
+          assert n == 1, n
           s = s.replace("[-4500:]", "[-16000:]")
           compile(s, str(p), 'exec')
           p.write_text(s, encoding='utf-8')
