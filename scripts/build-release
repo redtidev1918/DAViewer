@@ -34,18 +34,58 @@ case "$RUNNER_OS" in
     ;;
   Windows)
     flutter build windows --release --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
+    windows_release_dir="build/windows/x64/runner/Release"
+    # Copy the notice from the package Flutter actually resolved. The fvp
+    # wrapper's BSD notice is not the license for its native dependencies.
+    python - "$windows_release_dir" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit
+from urllib.request import url2pathname
+
+config = Path(".dart_tool/package_config.json").resolve()
+packages = json.loads(config.read_text(encoding="utf-8"))["packages"]
+fvp = next((package for package in packages if package["name"] == "fvp"), None)
+if fvp is None:
+    raise SystemExit("The resolved Flutter package list does not contain fvp.")
+uri = urlsplit(urljoin(config.as_uri(), fvp["rootUri"]))
+if uri.scheme != "file" or uri.netloc:
+    raise SystemExit("Expected fvp to resolve to a local Flutter package directory.")
+license_path = Path(url2pathname(uri.path)) / "LICENSE"
+try:
+    fvp_notice = license_path.read_bytes()
+except OSError as error:
+    raise SystemExit(f"Cannot read the resolved fvp LICENSE: {error}") from error
+
+# Verified from pub.dev fvp 0.40.0, with archive SHA-256 checked against pubspec.lock.
+expected = "79f6f1ed0d1ca6e9e8c1b37434267e37433d7b3264ef5586647e1ac517621e7e"
+if hashlib.sha256(fvp_notice).hexdigest() != expected:
+    raise SystemExit("fvp LICENSE has changed. Review it before distributing the Windows build.")
+
+release_dir = Path(sys.argv[1])
+(release_dir / "LICENSE-fvp.txt").write_bytes(fvp_notice)
+(release_dir / "LICENSE-DAViewer.txt").write_bytes(Path("LICENSE").read_bytes())
+PY
     windows_zip="dist/release/DAViewer-v$RELEASE_VERSION-windows.zip"
-    powershell -Command "Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath '$windows_zip'"
-    python - "$windows_zip" <<'PY'
+    powershell -Command "Compress-Archive -Path '$windows_release_dir/*' -DestinationPath '$windows_zip'"
+    python - "$windows_zip" "$windows_release_dir" <<'PY'
 import sys
 import zipfile
+from pathlib import Path
 
+release_dir = Path(sys.argv[2])
 with zipfile.ZipFile(sys.argv[1]) as archive:
-    entries = {entry.filename.lower(): entry.file_size for entry in archive.infolist()}
-    missing = [name for name in ("fvp.dll", "mdk.dll") if not entries.get(name)]
+    entries = {entry.filename.lower(): entry for entry in archive.infolist()}
+    missing = [name for name in ("fvp.dll", "mdk.dll") if name not in entries or not entries[name].file_size]
     if missing:
         raise SystemExit("Windows ZIP is missing the video backend: " + ", ".join(missing))
-    print("Windows ZIP contains fvp.dll and mdk.dll")
+    for name in ("LICENSE-fvp.txt", "LICENSE-DAViewer.txt"):
+        entry = entries.get(name.lower())
+        if entry is None or not entry.file_size or archive.read(entry) != (release_dir / name).read_bytes():
+            raise SystemExit(f"Windows ZIP is missing the expected copyright notice: {name}")
+    print("Windows ZIP contains fvp.dll, mdk.dll, and the fvp and DAViewer copyright notices")
 PY
     ;;
 esac
