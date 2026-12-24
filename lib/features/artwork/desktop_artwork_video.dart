@@ -29,7 +29,11 @@ Uri? desktopArtworkVideoUri(String value) {
 
 /// Build a local document only; the remote URL is a media subresource, not an
 /// executable document or a destination for top-level WebView navigation.
-String desktopArtworkVideoHtml(Uri uri, {String playLabel = 'Play'}) {
+String desktopArtworkVideoHtml(
+  Uri uri, {
+  String playLabel = 'Play',
+  bool trackDeferredHostPause = false,
+}) {
   final safeUrl = jsonEncode(uri.toString()).replaceAll('<', r'\u003c');
   final safePlayLabel = const HtmlEscape().convert(playLabel);
   return '''
@@ -55,10 +59,16 @@ video { display:block; width:100%; height:100%; object-fit:contain; }
   let foreground = false;
   let wantsPlayback = true;
   let applyingHostPause = false;
+  const pauseAfterHostChange = () => {
+    if (video.paused) return;
+    // WebView2 can dispatch a queued play/pause after native input focus moves.
+    if ($trackDeferredHostPause) applyingHostPause = true;
+    video.pause();
+  };
   video.addEventListener('play', () => {
     start.hidden = true;
     if (foreground) wantsPlayback = true;
-    if (!foreground) video.pause();
+    if (!foreground) pauseAfterHostChange();
   });
   video.addEventListener('pause', () => {
     if (applyingHostPause) {
@@ -70,7 +80,7 @@ video { display:block; width:100%; height:100%; object-fit:contain; }
   const tryPlay = () => {
     if (!foreground || !wantsPlayback) return;
     video.play().then(() => {
-      if (!foreground) video.pause();
+      if (!foreground) pauseAfterHostChange();
     }).catch(error => {
       if (error.name === 'NotAllowedError' && foreground && wantsPlayback && video.paused) {
         start.hidden = false;
@@ -324,6 +334,7 @@ final class _DesktopArtworkVideoState
           data: desktopArtworkVideoHtml(
             uri,
             playLabel: strings(ref.watch(appLanguageProvider)).videoPlay,
+            trackDeferredHostPause: _windowsActivation != null,
           ),
           baseUrl: WebUri('about:blank'),
         ),
