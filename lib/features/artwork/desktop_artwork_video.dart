@@ -32,7 +32,7 @@ Uri? desktopArtworkVideoUri(String value) {
 String desktopArtworkVideoHtml(
   Uri uri, {
   String playLabel = 'Play',
-  bool trackDeferredHostPause = false,
+  bool preserveWindowsFocusIntent = false,
 }) {
   final safeUrl = jsonEncode(uri.toString()).replaceAll('<', r'\u003c');
   final safePlayLabel = const HtmlEscape().convert(playLabel);
@@ -45,7 +45,7 @@ String desktopArtworkVideoHtml(
 <style>
 html,body { margin:0; width:100%; height:100%; background:#000; overflow:hidden; }
 video { display:block; width:100%; height:100%; object-fit:contain; }
-#start { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+#start { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); z-index:1;
   padding:.6em 1em; border:1px solid #fff; border-radius:.5em;
   color:#fff; background:#242424; font:inherit; cursor:pointer; }
 #start:focus-visible { outline:2px solid #fff; outline-offset:3px; }
@@ -59,15 +59,19 @@ video { display:block; width:100%; height:100%; object-fit:contain; }
   let foreground = false;
   let wantsPlayback = true;
   let applyingHostPause = false;
+  let awaitingPlayGesture = false;
   const pauseAfterHostChange = () => {
     if (video.paused) return;
     // WebView2 can dispatch a queued play/pause after native input focus moves.
-    if ($trackDeferredHostPause) applyingHostPause = true;
+    if ($preserveWindowsFocusIntent) applyingHostPause = true;
     video.pause();
   };
   video.addEventListener('play', () => {
     start.hidden = true;
-    if (foreground) wantsPlayback = true;
+    if (foreground) {
+      wantsPlayback = true;
+      awaitingPlayGesture = false;
+    }
     if (!foreground) pauseAfterHostChange();
   });
   video.addEventListener('pause', () => {
@@ -77,17 +81,27 @@ video { display:block; width:100%; height:100%; object-fit:contain; }
       wantsPlayback = false;
     }
   });
-  const tryPlay = () => {
+  const tryPlay = (explicitGesture = false) => {
     if (!foreground || !wantsPlayback) return;
+    // Do not consume pointer-down activation before the explicit Play click.
+    if (awaitingPlayGesture && !explicitGesture) {
+      if (video.paused) start.hidden = false;
+      return;
+    }
     video.play().then(() => {
       if (!foreground) pauseAfterHostChange();
     }).catch(error => {
       if (error.name === 'NotAllowedError' && foreground && wantsPlayback && video.paused) {
+        awaitingPlayGesture = $preserveWindowsFocusIntent;
         start.hidden = false;
       }
     });
   };
-  start.addEventListener('click', tryPlay);
+  start.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    tryPlay(true);
+  });
   window.daSetVisible = visible => {
     foreground = visible === true;
     if (!foreground) {
@@ -334,7 +348,7 @@ final class _DesktopArtworkVideoState
           data: desktopArtworkVideoHtml(
             uri,
             playLabel: strings(ref.watch(appLanguageProvider)).videoPlay,
-            trackDeferredHostPause: _windowsActivation != null,
+            preserveWindowsFocusIntent: _windowsActivation != null,
           ),
           baseUrl: WebUri('about:blank'),
         ),
