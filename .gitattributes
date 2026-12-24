@@ -5,3 +5,7 @@ licenses/FFmpeg-LGPL-2.1.txt text eol=lf
 licenses/libass-ISC.txt text eol=lf
 licenses/dav1d-BSD-2-Clause.txt text eol=lf
 licenses/oneVPL-MIT.txt text eol=lf
+licenses/FriBidi-LGPL-2.1.txt text eol=lf
+licenses/FreeType-FTL.txt text eol=lf
+licenses/FreeType-Attribution.txt text eol=lf
+licenses/HarfBuzz-COPYING.txt text eol=lf

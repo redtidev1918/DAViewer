@@ -1,0 +1,5 @@
+Portions of this software are copyright © 2026 The FreeType Project
+(https://freetype.org). All rights reserved.
+
+This package uses FreeType 2.15.0 under the FreeType Project License.
+The full license accompanies this notice in LICENSE-FreeType.txt.
