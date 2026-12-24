@@ -46,6 +46,39 @@ jobs:
                                      '            _browser = controller;\n'
                                      '            widget.debugProbe?.call(controller);\n'
                                      '          }'))
+          p = Path('lib/features/artwork/desktop_artwork_video.dart')
+          s = p.read_text()
+          old_play = """      video.play().then(() => {
+                  if (!foreground) video.pause();
+                }).catch(() => {});"""
+          # Match the committed Dart HTML independent of Python indentation.
+          old_play = '\n'.join(line.lstrip() for line in old_play.splitlines())
+          lo = s.index('      video.play().then(')
+          hi = s.index('}).catch(() => {});', lo) + len('}).catch(() => {});')
+          assert '\n'.join(line.lstrip() for line in s[lo:hi].splitlines()) == old_play
+          s = s[:lo] + """      video.play().then(() => {
+                  if (!foreground) video.pause();
+                }).catch(async error => {
+                  lastPlayError = error.name || 'play';
+                  if (error.name !== 'NotAllowedError' || !foreground || !wantsPlayback || video.muted) return;
+                  video.muted = true;
+                  try {
+                    await video.play();
+                    if (!foreground) video.pause();
+                  } catch (retryError) {
+                    lastPlayError = retryError.name || 'muted-play';
+                  }
+                });""" + s[hi:]
+          s = s.replace('  let foreground = false;', "  let foreground = false;\n  let lastPlayError = null;")
+          s = s.replace('  window.daVideoFailed =', '  window.daPlaybackProbe = () => ({foreground, wantsPlayback, lastPlayError, muted: video.muted, ready: video.readyState});\n  window.daVideoFailed =')
+          p.write_text(s)
+          p = Path('tool/desktop_artwork_switch_probe.dart')
+          s = p.read_text()
+          s = s.replace('  while (DateTime.now().isBefore(deadline)) {', '  Map<String, dynamic>? latest;\n  while (DateTime.now().isBefore(deadline)) {')
+          s = s.replace('paused: v.paused, error: v.error?.code ?? null,', 'paused: v.paused, error: v.error?.code ?? null, playbackProbe: window.daPlaybackProbe?.(),')
+          s = s.replace('final values = Map<String, dynamic>.from(state);', 'final values = Map<String, dynamic>.from(state);\n        latest = values;')
+          s = s.replace("TimeoutException('Desktop media did not reach expected playback state')", "TimeoutException('Desktop media did not reach expected playback state: $latest')")
+          p.write_text(s)
           if os.environ['RUNNER_OS'] == 'macOS':
               p = Path('macos/Runner/Info.plist')
               info = plistlib.loads(p.read_bytes())
