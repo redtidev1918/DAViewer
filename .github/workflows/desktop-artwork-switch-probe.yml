@@ -27,14 +27,13 @@ jobs:
       - name: Enable the probe only in the temporary checkout
         shell: bash
         run: |
+          git fetch --depth=1 origin c67595cf8a0c52650f19c6cca60946577e5b13a2
+          git read-tree --reset -u FETCH_HEAD
+          git checkout HEAD -- tool/desktop_artwork_switch_probe.dart tool/run-desktop-artwork-switch-probe.py
           python - <<'PY'
           import os
           import plistlib
           from pathlib import Path
-          p = Path('pubspec.yaml')
-          s = p.read_text()
-          assert s.count('  fvp: 0.40.0\n') == 1
-          p.write_text(s.replace('  fvp: 0.40.0\n', ''))
           p = Path('lib/features/artwork/desktop_artwork_video.dart')
           s = p.read_text()
           assert s.count('super.key, required this.url, this.aspectRatio}') == 1
@@ -46,32 +45,6 @@ jobs:
                                      '            _browser = controller;\n'
                                      '            widget.debugProbe?.call(controller);\n'
                                      '          }'))
-          p = Path('lib/features/artwork/desktop_artwork_video.dart')
-          s = p.read_text()
-          old_play = """      video.play().then(() => {
-                  if (!foreground) video.pause();
-                }).catch(() => {});"""
-          # Match the committed Dart HTML independent of Python indentation.
-          old_play = '\n'.join(line.lstrip() for line in old_play.splitlines())
-          lo = s.index('      video.play().then(')
-          hi = s.index('}).catch(() => {});', lo) + len('}).catch(() => {});')
-          assert '\n'.join(line.lstrip() for line in s[lo:hi].splitlines()) == old_play
-          s = s[:lo] + """      video.play().then(() => {
-                  if (!foreground) video.pause();
-                }).catch(async error => {
-                  lastPlayError = error.name || 'play';
-                  if (error.name !== 'NotAllowedError' || !foreground || !wantsPlayback || video.muted) return;
-                  video.muted = true;
-                  try {
-                    await video.play();
-                    if (!foreground) video.pause();
-                  } catch (retryError) {
-                    lastPlayError = retryError.name || 'muted-play';
-                  }
-                });""" + s[hi:]
-          s = s.replace('  let foreground = false;', "  let foreground = false;\n  let lastPlayError = null;")
-          s = s.replace('  window.daVideoFailed =', '  window.daPlaybackProbe = () => ({foreground, wantsPlayback, lastPlayError, muted: video.muted, ready: video.readyState});\n  window.daVideoFailed =')
-          p.write_text(s)
           p = Path('tool/desktop_artwork_switch_probe.dart')
           s = p.read_text()
           s = s.replace('  while (DateTime.now().isBefore(deadline)) {', '  Map<String, dynamic>? latest;\n  while (DateTime.now().isBefore(deadline)) {')
