@@ -1,7 +1,7 @@
-name: Historical v0.7.7 native inventory (read-only)
+name: Verify exact SwiftPM archive against shipped macOS MDK
 on:
   push:
-    branches: [codex/compare-mdk-macho-code]
+    branches: [codex/compare-mdk-swiftpm]
 permissions:
   contents: read
 jobs:
@@ -47,12 +47,20 @@ jobs:
           member = "DAViewer.app/Contents/Frameworks/mdk.framework/Versions/A/mdk"
           with zipfile.ZipFile(RemoteZIP(url)) as z:
               historical = z.read(member)
-          url = root+"wang-bin/mdk-sdk/releases/download/v0.40.1/mdk-sdk-apple.tar.xz"
+          with urllib.request.urlopen("https://pub.dev/api/archives/fvp-0.40.0.tar.gz",timeout=45) as res: dart = res.read()
+          assert hashlib.sha256(dart).hexdigest() == "1ee9df424ace41988c2e10ed01f35b170d9ef00c62330acd1b97f007ca56ec99"
+          checksum = "984c63f95064b630fa019e9afd36a1421f314ebc92f0d5ad79e15c9633c36a1a"
+          url = root+"wang-bin/mdk-sdk/releases/download/v0.40.1/mdk-sdk-apple.zip"
+          with tarfile.open(fileobj=io.BytesIO(dart),mode="r:gz") as t:
+              spec = t.extractfile("darwin/fvp/Package.swift").read().decode()
+              assert checksum in spec and url in spec
+              print("LOCKED BY PUBLISHED FVP PACKAGE",url,checksum)
           with urllib.request.urlopen(url,timeout=45) as res: upstream = res.read()
-          assert hashlib.sha256(upstream).hexdigest() == "6ee77a449330c90120073a3ff0ffa99a7084b38c0718ee58e5a49ede1fd74ef1"
-          member = "mdk-sdk/lib/mdk.xcframework/macos-arm64_x86_64/mdk.framework/Versions/A/mdk"
-          with tarfile.open(fileobj=io.BytesIO(upstream),mode="r:xz") as t:
-              upstream = t.extractfile(member).read()
+          assert hashlib.sha256(upstream).hexdigest() == checksum
+          with zipfile.ZipFile(io.BytesIO(upstream)) as z:
+              member = next(n for n in z.namelist() if n.endswith("macos-arm64_x86_64/mdk.framework/Versions/A/mdk"))
+              upstream = z.read(member)
+          print("NATIVE FULL SHA", hashlib.sha256(historical).hexdigest(),hashlib.sha256(upstream).hexdigest())
           def macho(blob):
               magic, frames = struct.unpack_from(">II",blob,0)
               assert magic == 0xcafebabe
