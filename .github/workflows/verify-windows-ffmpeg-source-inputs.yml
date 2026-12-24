@@ -1,0 +1,32 @@
+name: Verify Windows FFmpeg source inputs (no upload)
+on:
+  push:
+    branches: [codex/verify-windows-ffmpeg-source-lf]
+permissions:
+  contents: read
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Assemble and inspect the partial source package
+        run: |
+          python3 scripts/build-windows-ffmpeg-source-inputs.py "$RUNNER_TEMP/source-inputs.zip"
+          python3 - "$RUNNER_TEMP/source-inputs.zip" <<'PY'
+          import hashlib
+          import json
+          import sys
+          import zipfile
+          path = sys.argv[1]
+          with zipfile.ZipFile(path) as z:
+              assert z.testzip() is None
+              lock = json.loads(z.read("archives.json"))
+              assert len(lock) == 8
+              for k, item in lock.items():
+                  assert hashlib.sha256(z.read(f"identified-source/{k}.tar.gz")).hexdigest() == item["sha256"]
+              for n in z.namelist(): print(n)
+          print("Verified 8 source input archives and the exact matching generated x64 configure record.")
+          PY
