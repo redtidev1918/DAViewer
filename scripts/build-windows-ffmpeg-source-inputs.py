@@ -1,7 +1,13 @@
 """Assemble only the verified Windows FFmpeg source inputs; never distribute."""
 import argparse
+import gzip
 import hashlib
+import io
 import json
+import re
+import subprocess
+import tarfile
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -30,6 +36,63 @@ def fetch(name, item):
     return exact_input(name, data, item["sha256"])
 
 
+def replay_patch_tree(entries, record):
+    expression = re.compile(
+        r"^(?:patching file |Hunk #|[0-9]+ out of [0-9]+ hunks|Reversed \(|Can't find file )"
+    )
+    expected_inventory = "1bbea6d903f0b1a2500a69553bfadd39c36b6e6bbaa25917de68453d89f98a49"
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        trees = {}
+        for name in ("avbuild", "FFmpeg"):
+            top = root / name
+            top.mkdir()
+            with tarfile.open(fileobj=io.BytesIO(entries[f"identified-source/{name}.tar.gz"]), mode="r:gz") as archive:
+                archive.extractall(top, filter="data")
+            trees[name], = top.iterdir()
+        patch_root = trees["avbuild"] / "patches"
+        src = trees["FFmpeg"]
+        expected_names = list(record)
+        patch_names = []
+        for label in ("master", "common"):
+            for path in sorted((patch_root / label).rglob("*.patch")):
+                name = path.relative_to(patch_root).as_posix()
+                patch_names.append(name)
+                flags = ["-p1", "-N"] if label == "master" else ["-p1", "-t", "-N"]
+                run = subprocess.run(["patch", *flags], cwd=src, input=path.read_bytes(),
+                                     stderr=subprocess.STDOUT, stdout=subprocess.PIPE, check=False)
+                events = [line for line in run.stdout.decode(errors="replace").splitlines()
+                          if expression.match(line)]
+                if events != record.get(name):
+                    raise ValueError(f"Patch outcome diverges from original avbuild transcript: {name}")
+        if patch_names != expected_names:
+            raise ValueError("Patch set or order differs from the original avbuild transcript.")
+        # GNU patch may leave diagnostic rejects/backups. They were not source inputs.
+        paths = [p for p in sorted(src.rglob("*")) if not p.name.endswith((".rej", ".orig"))]
+        inventory = hashlib.sha256()
+        for path in paths:
+            if path.is_file() and not path.is_symlink():
+                inventory.update(path.relative_to(src).as_posix().encode() + bytes(1))
+                inventory.update(hashlib.sha256(path.read_bytes()).digest())
+        if inventory.hexdigest() != expected_inventory:
+            raise ValueError("Replayed source file inventory differs from the audited replay.")
+        output = io.BytesIO()
+        with gzip.GzipFile(fileobj=output, mode="wb", mtime=0) as compressed:
+            with tarfile.open(fileobj=compressed, mode="w") as result:
+                for path in paths:
+                    name = "FFmpeg-replayed/" + path.relative_to(src).as_posix()
+                    info = result.gettarinfo(str(path), name)
+                    info.uid = info.gid = info.mtime = 0
+                    info.uname = info.gname = ""
+                    if info.isfile():
+                        with path.open("rb") as data:
+                            result.addfile(info, data)
+                    else:
+                        result.addfile(info)
+        print(f"Replayed all {len(patch_names)} original avbuild patch outcomes: {inventory.hexdigest()}")
+        return output.getvalue()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -48,6 +111,9 @@ def main():
     for name, item in sorted(json.loads(manifest).items()):
         entries[f"identified-source/{name}.tar.gz"] = fetch(name, item)
         print(f"Verified pinned source archive: {name}")
+    patch_events = (INPUTS / "avbuild-expected-patch-events.json").read_bytes()
+    entries["avbuild-expected-patch-events.json"] = patch_events
+    entries["FFmpeg-replayed-patch-stage.tar.gz"] = replay_patch_tree(entries, json.loads(patch_events))
     with zipfile.ZipFile(args.output, "x") as result:
         for name, data in sorted(entries.items()):
             result.writestr(zipfile.ZipInfo(name), data)

@@ -1,0 +1,244 @@
+{
+  "master/0001-use-CreateMutexEx-instead-of-CreateMutex-to-fix-win8.patch": [
+    "patching file libavutil/hwcontext_d3d11va.c"
+  ],
+  "master/0002-mmal-enable-0-copy-for-egl-interop.patch": [
+    "patching file libavcodec/mmaldec.c"
+  ],
+  "master/0003-configure-fix-mmal-probing-in-cross-build.patch": [
+    "patching file configure",
+    "Hunk #1 succeeded at 7513 (offset 98 lines)."
+  ],
+  "master/0004-videotoolbox-check-runtime-availability.patch": [
+    "patching file libavcodec/videotoolbox.c"
+  ],
+  "master/0005-mediacodec-check-whether-cropping-is-set-before-use.patch": [
+    "patching file libavcodec/mediacodecdec_common.c"
+  ],
+  "master/0006-avcodec-add-AV_HWACCEL_FLAG_ALLOW_SOFTWARE.patch": [
+    "patching file libavcodec/avcodec.h",
+    "Hunk #1 succeeded at 2057 (offset 9 lines).",
+    "patching file libavcodec/options_table.h",
+    "Hunk #1 succeeded at 413 (offset 4 lines)."
+  ],
+  "master/0007-videotoolbox-allow-software-implementation.patch": [
+    "patching file libavcodec/videotoolbox.c"
+  ],
+  "master/0008-h264-increase-MAX_SLICES-to-64.patch": [
+    "patching file libavcodec/h264dec.h"
+  ],
+  "master/0009-mmal-add-vp8-mjpeg-wmv3.patch": [
+    "patching file configure",
+    "Hunk #1 succeeded at 3678 (offset 25 lines).",
+    "Hunk #2 succeeded at 3708 (offset 25 lines).",
+    "Hunk #3 succeeded at 3731 (offset 25 lines).",
+    "patching file libavcodec/allcodecs.c",
+    "Hunk #1 succeeded at 902 (offset 3 lines).",
+    "Hunk #2 succeeded at 921 (offset 3 lines).",
+    "Hunk #3 succeeded at 933 (offset 3 lines).",
+    "patching file libavcodec/mmaldec.c",
+    "Hunk #2 succeeded at 833 (offset -1 lines).",
+    "Hunk #3 succeeded at 879 (offset -1 lines)."
+  ],
+  "master/0010-mmal-add-option-copy_frame-to-support-retrieving-sw-.patch": [
+    "patching file libavcodec/mmaldec.c",
+    "Hunk #4 succeeded at 864 (offset -1 lines)."
+  ],
+  "master/0011-videotoolbox-remove-opengl-compatibility-attribute.patch": [
+    "patching file libavcodec/videotoolbox.c"
+  ],
+  "master/0012-configure-do-not-filter-libpath-for-msvc.patch": [
+    "patching file configure",
+    "Hunk #1 succeeded at 5215 (offset 31 lines)."
+  ],
+  "master/0013-configure-enable-icf.patch": [
+    "patching file configure",
+    "Hunk #1 succeeded at 8065 (offset 93 lines)."
+  ],
+  "master/0014-configure-suppor-static-build-via-clang-cl.patch": [
+    "patching file configure",
+    "Hunk #1 succeeded at 6252 (offset 29 lines)."
+  ],
+  "master/0015-nvenc-use-runtime-api-version-to-work-with-old-drive.patch": [
+    "patching file libavcodec/nvenc.c",
+    "Hunk #10 succeeded at 2025 (offset -5 lines).",
+    "Hunk #11 succeeded at 2057 (offset -5 lines).",
+    "Hunk #12 succeeded at 2297 (offset 8 lines).",
+    "Hunk #13 succeeded at 2376 (offset 8 lines).",
+    "Hunk #14 succeeded at 2396 (offset 8 lines).",
+    "Hunk #15 succeeded at 2588 (offset -59 lines).",
+    "Hunk #16 succeeded at 2834 (offset -39 lines).",
+    "Hunk #17 succeeded at 3006 (offset -39 lines).",
+    "patching file libavcodec/nvenc.h",
+    "Hunk #1 succeeded at 171 (offset 1 line)."
+  ],
+  "master/0016-nvenc-check-sdk-10.0-ptrs-at-runtime.patch": [
+    "patching file libavcodec/nvenc.c"
+  ],
+  "master/0017-lavfi-atempo-fix-large-tempo-4-crash-lower-min.patch": [
+    "patching file libavfilter/af_atempo.c"
+  ],
+  "master/0018-msvc-fix-long-argument-list-error-on-windows.patch": [
+    "patching file compat/windows/makedef",
+    "patching file compat/windows/mslink"
+  ],
+  "master/0019-configure-rewrite-flags-from-pkg-config-for-msvc-in-.patch": [
+    "patching file configure",
+    "Hunk #1 succeeded at 5218 (offset 31 lines)."
+  ],
+  "master/0020-win-enable-windres-for-small-and-msvc.patch": [
+    "patching file configure",
+    "Hunk #1 succeeded at 6182 (offset 29 lines).",
+    "Hunk #2 succeeded at 6232 (offset 29 lines)."
+  ],
+  "master/0021-configure-add-extra-windresflags.patch": [
+    "patching file configure",
+    "Hunk #2 succeeded at 1046 (offset 12 lines).",
+    "Hunk #3 succeeded at 4724 (offset 31 lines).",
+    "Hunk #4 succeeded at 5549 (offset 31 lines).",
+    "Hunk #5 succeeded at 8661 (offset 114 lines).",
+    "patching file ffbuild/common.mak"
+  ],
+  "master/0022-add-h264-max-bit-depth-to-disable-rarely-used-depths.patch": [
+    "patching file configure",
+    "Hunk #2 succeeded at 2880 (offset 21 lines).",
+    "Hunk #3 succeeded at 4497 (offset 27 lines).",
+    "Hunk #4 succeeded at 8767 (offset 86 lines).",
+    "patching file libavcodec/h264chroma.c",
+    "patching file libavcodec/h264dsp.c",
+    "patching file libavcodec/h264idct.c",
+    "patching file libavcodec/h264pred.c",
+    "patching file libavcodec/h264qpel.c",
+    "patching file libavcodec/x86/h264_intrapred_init.c",
+    "patching file libavcodec/x86/h264chroma_init.c",
+    "patching file libavcodec/x86/h264dsp_init.c"
+  ],
+  "master/0023-wolfSSL-new-TLS-backend-patch.patch": [
+    "patching file configure",
+    "Hunk #2 succeeded at 289 (offset 1 line).",
+    "Hunk #3 succeeded at 302 (offset 1 line).",
+    "Hunk #4 succeeded at 328 (offset 1 line).",
+    "Hunk #5 succeeded at 337 with fuzz 2.",
+    "Hunk #6 succeeded at 2157 (offset 2 lines).",
+    "Hunk #7 succeeded at 4120 (offset 28 lines).",
+    "Hunk #8 succeeded at 4156 (offset 29 lines).",
+    "Hunk #9 succeeded at 7311 (offset 83 lines).",
+    "patching file libavformat/Makefile",
+    "Hunk #1 succeeded at 719 (offset -12 lines).",
+    "patching file libavformat/network.c",
+    "Hunk #1 succeeded at 45 (offset 3 lines).",
+    "Hunk #2 succeeded at 58 (offset 3 lines).",
+    "patching file libavformat/tls.h",
+    "Hunk #1 succeeded at 127 (offset 2 lines).",
+    "patching file libavformat/tls_wolfssl.c"
+  ],
+  "master/0024-avformat-mpegts-index-only-keyframes-to-ensure-accur.patch": [
+    "patching file libavformat/mpegts.c",
+    "Hunk #1 succeeded at 3830 (offset 30 lines)."
+  ],
+  "master/0025-windows-shared-static-libs-in-one-build.patch": [
+    "patching file configure",
+    "Hunk #1 succeeded at 6246 (offset 29 lines).",
+    "Hunk #2 succeeded at 6276 (offset 29 lines)."
+  ],
+  "master/0026-Revert-avutil-timestamp-change-precision-of-av_ts_ma.patch": [
+    "patching file libavutil/timestamp.h",
+    "patching file tests/ref/fate/filter-metadata-scdet",
+    "patching file tests/ref/fate/filter-metadata-silencedetect"
+  ],
+  "master/0027-hls-support-segments-pretend-to-be-gif-png.patch": [
+    "patching file libavformat/hls.c",
+    "Hunk #1 succeeded at 281 (offset 42 lines).",
+    "Hunk #2 succeeded at 2931 (offset 416 lines).",
+    "Hunk #3 succeeded at 3655 (offset 452 lines)."
+  ],
+  "master/0028-matroskadec-support-S_TEXT-WEBVTT.patch": [
+    "patching file libavformat/matroska.c",
+    "patching file libavformat/matroskadec.c",
+    "Hunk #1 succeeded at 4093 (offset 185 lines).",
+    "Hunk #2 succeeded at 4103 (offset 185 lines).",
+    "Hunk #3 succeeded at 4140 (offset 185 lines).",
+    "Hunk #4 succeeded at 4160 (offset 185 lines).",
+    "Hunk #5 succeeded at 4175 (offset 185 lines).",
+    "Hunk #6 succeeded at 4698 (offset 254 lines)."
+  ],
+  "master/0029-avutil-mem_internal-fix-clang-vcrt-build.patch": [
+    "patching file libavutil/mem_internal.h"
+  ],
+  "master/0030-add-h265-bit-depths.patch": [
+    "patching file configure",
+    "Hunk #2 succeeded at 2885 (offset 17 lines).",
+    "Hunk #3 succeeded at 4505 (offset 31 lines).",
+    "Hunk #4 succeeded at 8780 (offset 116 lines).",
+    "patching file libavcodec/hevc/dsp.c",
+    "patching file libavcodec/hevc/pred.c"
+  ],
+  "master/0031-nvenc-support-api-version-12.0-api-option.patch": [
+    "patching file libavcodec/nvenc.c",
+    "Hunk #5 succeeded at 2102 (offset -5 lines).",
+    "Hunk #6 succeeded at 2346 (offset 8 lines).",
+    "Hunk #7 succeeded at 2641 (offset -59 lines).",
+    "Hunk #8 succeeded at 2892 (offset -39 lines).",
+    "Hunk #9 succeeded at 3066 (offset -39 lines).",
+    "patching file libavcodec/nvenc.h",
+    "patching file libavcodec/nvenc_av1.c",
+    "patching file libavcodec/nvenc_h264.c",
+    "patching file libavcodec/nvenc_hevc.c"
+  ],
+  "master/0032-nvenc-support-all-versions-in-1-build.patch": [
+    "patching file libavcodec/Makefile",
+    "patching file libavcodec/nvenc.c",
+    "patching file libavcodec/nvenc.h",
+    "patching file libavcodec/nvenc_111.c",
+    "patching file libavcodec/nvenc_120.c",
+    "patching file libavcodec/nvenc_121.c",
+    "patching file libavcodec/nvenc_dispatch.c"
+  ],
+  "master/0033-hls-allow-playlist-w-o-extension.patch": [
+    "patching file libavformat/hls.c",
+    "Hunk #1 succeeded at 3605 (offset 452 lines)."
+  ],
+  "master/0034-apple-fix-build-for-low-target-version.patch": [
+    "patching file libavdevice/avfoundation.m",
+    "Hunk #1 succeeded at 292 (offset 67 lines).",
+    "patching file libavfilter/vf_yadif_videotoolbox.m",
+    "Hunk #1 succeeded at 254 (offset 1 line).",
+    "patching file libavformat/tls_securetransport.c"
+  ],
+  "master/0035-ffbuild-filter-out-showIncludes-for-windres.patch": [
+    "patching file ffbuild/common.mak"
+  ],
+  "common/0001-add-h265-bit-depths.patch": [
+    "patching file configure",
+    "Reversed (or previously applied) patch detected!  Skipping patch.",
+    "4 out of 4 hunks ignored -- saving rejects to file configure.rej",
+    "patching file libavcodec/hevc/dsp.c",
+    "Reversed (or previously applied) patch detected!  Skipping patch.",
+    "2 out of 2 hunks ignored -- saving rejects to file libavcodec/hevc/dsp.c.rej",
+    "patching file libavcodec/hevc/pred.c",
+    "Hunk #1 FAILED at 24.",
+    "Hunk #2 FAILED at 61.",
+    "2 out of 2 hunks FAILED -- saving rejects to file libavcodec/hevc/pred.c.rej"
+  ],
+  "common/0001-add-spirv_compiler-to-avfilter_suggest.patch": [
+    "patching file configure",
+    "Hunk #1 FAILED at 4044."
+  ],
+  "common/0001-avfilter-vf_scale_d3d11-ensure-guids-are-defined.patch": [
+    "patching file libavfilter/vf_scale_d3d11.c",
+    "Reversed (or previously applied) patch detected!  Skipping patch."
+  ],
+  "common/0001-compat-cuda-use-NVVM-atomicAdd-builtin.patch": [
+    "patching file compat/cuda/cuda_runtime.h"
+  ],
+  "common/0001-lavfi-fix-undefined-ff_vk_shader_print-if-vulkan-fil.patch": [
+    "patching file libavfilter/Makefile",
+    "Hunk #1 FAILED at 649."
+  ],
+  "common/0001-lavu-monotonic-av_gettime_relative-for-msvc.patch": [
+    "patching file libavutil/time.c",
+    "Hunk #1 FAILED at 64.",
+    "Hunk #2 succeeded at 85 with fuzz 2 (offset 9 lines).",
+    "1 out of 2 hunks FAILED -- saving rejects to file libavutil/time.c.rej"
+  ]
+}
