@@ -1,7 +1,7 @@
 name: Inspect matching libass and dav1d companion libraries
 on:
   push:
-    branches: [codex/compare-libass-win-rdata]
+    branches: [codex/compare-libass-win-debug-proof]
 permissions:
   contents: read
 jobs:
@@ -57,6 +57,26 @@ jobs:
                           _,n,va,s,p=struct.unpack_from("<8sIIII",data,opt+size+40*i)
                           if va<=rva<va+max(n,s): return p+rva-va
                       raise ValueError(rva)
+                  normalized=bytearray(data)
+                  deb, dsz=struct.unpack_from("<II",data,opt+112+8*6)
+                  origins = []
+                  for k in range(0,dsz,28):
+                      start=off(deb)+k
+                      _,stamp,ma,mi,typ,nbytes,da,raw=struct.unpack_from("<IIHHIIII",data,start)
+                      assert not nbytes or off(da)==raw
+                      print("LIBASS DEBUG ENTRY",hex(deb+k),typ,nbytes,hex(da),hex(raw),hashlib.sha256(data[raw:raw+nbytes]).hexdigest())
+                      normalized[start+4:start+8]=bytes(4)
+                      if raw and nbytes: normalized[raw:raw+nbytes]=bytes(nbytes)
+                  # COFF link timestamp and PE checksum are file metadata.
+                  normalized[pe+8:pe+12]=bytes(4)
+                  normalized[opt+64:opt+68]=bytes(4)
+                  section_sha=hashlib.sha256()
+                  for i in range(count):
+                      sn,ns,_,ms,pos=struct.unpack_from("<8sIIII",data,opt+size+40*i)
+                      section_sha.update(sn)
+                      section_sha.update(normalized[pos:pos+min(ns,ms)])
+                  print("LIBASS NONDEBUG PE SECTION SHA256",section_sha.hexdigest())
+                  print("LIBASS NONDEBUG COMPLETE PE SHA256",hashlib.sha256(normalized).hexdigest())
                   table=off(struct.unpack_from("<I",data,opt+112)[0])
                   _, _, _, _, _, _, _, named, funcs, names, ords = struct.unpack_from("<IIHHIIIIIII",data,table)
                   for i in range(named):
