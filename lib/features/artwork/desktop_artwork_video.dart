@@ -306,7 +306,7 @@ final class _DesktopArtworkVideoState
           if (status == 401 || status == 403) {
             MediaSessionSignal.report(
               context,
-              StateError('HTTP $status {request.url}'),
+              StateError('HTTP $status ${request.url}'),
               'media-video-403',
             );
           }
