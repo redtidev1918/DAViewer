@@ -1,0 +1,32 @@
+{
+  "FFmpeg": {
+    "url": "https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/e061d2c014da9bb10af4b13179a78c940ec5a70c",
+    "bytes": 18527534,
+    "sha256": "1c90eed1a9394ca0c3b755d7ca47368e86561250de35bf8e24bd03258796d9e6"
+  },
+  "avbuild": {
+    "url": "https://codeload.github.com/wang-bin/avbuild/tar.gz/54cf5be0f87daaa4c9aca3d0c1d1f529382dea2b",
+    "bytes": 658867,
+    "sha256": "89532140f13fbfc5585be69a5ece9641651bcc66d4faa882706f6774bc89f634"
+  },
+  "oneVPL": {
+    "url": "https://codeload.github.com/wang-bin/oneVPL/tar.gz/3a3ca48d176ceb9733c2ea81d4f16a17d6c1702c",
+    "bytes": 12977751,
+    "sha256": "963b8ace04308a3520853534058b3e934673618908d7d3b9c39764ef55b3fb91"
+  },
+  "Vulkan-Headers": {
+    "url": "https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/450bd2232225d6c7728a4108055ac2e37cef6475",
+    "bytes": 2940820,
+    "sha256": "26df9841c30806a994e2fdf42f7c87bcb1ced9db9a06033469123939fb3fa075"
+  },
+  "gas-preprocessor": {
+    "url": "https://codeload.github.com/FFmpeg/gas-preprocessor/tar.gz/f85b94087d168564b777877dfb3a0eeea3d57678",
+    "bytes": 14296,
+    "sha256": "278f037fee36a5b41ae6484ab8100fc96349fea4eec7287ed7fe9b4dfe6493fe"
+  },
+  "nv-codec-headers": {
+    "url": "https://codeload.github.com/FFmpeg/nv-codec-headers/tar.gz/f2053071ea93137255b6dcf42e9b4c9e0965a44e",
+    "bytes": 87916,
+    "sha256": "84cefa55265740888a269625474eda5bd018955c2302b72cfe7473ddc82f741f"
+  }
+}
