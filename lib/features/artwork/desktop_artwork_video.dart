@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,7 +29,11 @@ Uri? desktopArtworkVideoUri(String value) {
 
 /// Build a local document only; the remote URL is a media subresource, not an
 /// executable document or a destination for top-level WebView navigation.
-String desktopArtworkVideoHtml(Uri uri, {String playLabel = 'Play'}) {
+String desktopArtworkVideoHtml(
+  Uri uri, {
+  String playLabel = 'Play',
+  bool preserveWindowsFocusIntent = false,
+}) {
   final safeUrl = jsonEncode(uri.toString()).replaceAll('<', r'\u003c');
   final safePlayLabel = const HtmlEscape().convert(playLabel);
   return '''
@@ -40,7 +45,7 @@ String desktopArtworkVideoHtml(Uri uri, {String playLabel = 'Play'}) {
 <style>
 html,body { margin:0; width:100%; height:100%; background:#000; overflow:hidden; }
 video { display:block; width:100%; height:100%; object-fit:contain; }
-#start { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+#start { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); z-index:1;
   padding:.6em 1em; border:1px solid #fff; border-radius:.5em;
   color:#fff; background:#242424; font:inherit; cursor:pointer; }
 #start:focus-visible { outline:2px solid #fff; outline-offset:3px; }
@@ -54,10 +59,20 @@ video { display:block; width:100%; height:100%; object-fit:contain; }
   let foreground = false;
   let wantsPlayback = true;
   let applyingHostPause = false;
+  let awaitingPlayGesture = false;
+  const pauseAfterHostChange = () => {
+    if (video.paused) return;
+    // WebView2 can dispatch a queued play/pause after native input focus moves.
+    if ($preserveWindowsFocusIntent) applyingHostPause = true;
+    video.pause();
+  };
   video.addEventListener('play', () => {
     start.hidden = true;
-    if (foreground) wantsPlayback = true;
-    if (!foreground) video.pause();
+    if (foreground) {
+      wantsPlayback = true;
+      awaitingPlayGesture = false;
+    }
+    if (!foreground) pauseAfterHostChange();
   });
   video.addEventListener('pause', () => {
     if (applyingHostPause) {
@@ -66,19 +81,31 @@ video { display:block; width:100%; height:100%; object-fit:contain; }
       wantsPlayback = false;
     }
   });
-  const tryPlay = () => {
+  const tryPlay = (explicitGesture = false) => {
     if (!foreground || !wantsPlayback) return;
+    // Do not consume pointer-down activation before the explicit Play click.
+    if (awaitingPlayGesture && !explicitGesture) {
+      if (video.paused) start.hidden = false;
+      return;
+    }
     video.play().then(() => {
-      if (!foreground) video.pause();
+      if (!foreground) pauseAfterHostChange();
     }).catch(error => {
       if (error.name === 'NotAllowedError' && foreground && wantsPlayback && video.paused) {
+        awaitingPlayGesture = $preserveWindowsFocusIntent;
         start.hidden = false;
       }
     });
   };
-  start.addEventListener('click', tryPlay);
+  start.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    tryPlay(true);
+  });
   window.daSetVisible = visible => {
-    foreground = visible === true;
+    const next = visible === true;
+    if ($preserveWindowsFocusIntent && foreground === next) return;
+    foreground = next;
     if (!foreground) {
       start.hidden = true;
       if (!video.paused) {
@@ -106,6 +133,19 @@ final class DesktopArtworkVideo extends ConsumerStatefulWidget {
   ConsumerState<DesktopArtworkVideo> createState() => _DesktopArtworkVideoState();
 }
 
+// All Windows video widgets share one event channel and its last value.
+final class _WindowsActivation {
+  _WindowsActivation._() {
+    const EventChannel('daviewer/windows_activation')
+        .receiveBroadcastStream()
+        .listen((event) => active.value = event == true,
+                onError: (Object error) => active.value = false);
+  }
+
+  static final instance = _WindowsActivation._();
+  final active = ValueNotifier(false);
+}
+
 final class _DesktopArtworkVideoState
     extends ConsumerState<DesktopArtworkVideo>
     with WidgetsBindingObserver, RouteAware {
@@ -118,15 +158,32 @@ final class _DesktopArtworkVideoState
   bool _ready = false;
   bool _failed = false;
   bool _covered = false;
-  bool _active = true;
+  AppLifecycleState? _lifecycle;
+  _WindowsActivation? _windowsActivation;
+
+  bool get _active {
+    final windows = _windowsActivation;
+    if (windows == null) {
+      return _lifecycle == null || _lifecycle == AppLifecycleState.resumed;
+    }
+    // Flutter reports inactive when its embedded native WebView takes focus.
+    // The Windows HWND event stream decides whether the whole app deactivated.
+    final hardBackground = _lifecycle == AppLifecycleState.hidden ||
+        _lifecycle == AppLifecycleState.paused ||
+        _lifecycle == AppLifecycleState.detached;
+    return !hardBackground && windows.active.value;
+  }
   bool _checking = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    final life = WidgetsBinding.instance.lifecycleState;
-    _active = life == null || life == AppLifecycleState.resumed;
+    _lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      _windowsActivation = _WindowsActivation.instance;
+      _windowsActivation!.active.addListener(_onWindowActivation);
+    }
     _restart();
   }
 
@@ -230,9 +287,11 @@ final class _DesktopArtworkVideoState
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _active = state == AppLifecycleState.resumed;
+    _lifecycle = state;
     _sync();
   }
+
+  void _onWindowActivation() => _sync();
 
   @override
   void didPushNext() {
@@ -252,6 +311,7 @@ final class _DesktopArtworkVideoState
     _generation++;
     _errorWatch?.cancel();
     routeObserver.unsubscribe(this);
+    _windowsActivation?.active.removeListener(_onWindowActivation);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -290,6 +350,7 @@ final class _DesktopArtworkVideoState
           data: desktopArtworkVideoHtml(
             uri,
             playLabel: strings(ref.watch(appLanguageProvider)).videoPlay,
+            preserveWindowsFocusIntent: _windowsActivation != null,
           ),
           baseUrl: WebUri('about:blank'),
         ),
