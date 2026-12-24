@@ -25,6 +25,7 @@ jobs:
           set -euo pipefail
           command -v ffmpeg >/dev/null || brew install ffmpeg
           mkdir -p assets
+          cp tool/macos_candidate_playback_probe.dart lib/_ci_macos_candidate_playback_probe.dart
           ffmpeg -hide_banner -loglevel error -f lavfi \
             -i testsrc2=size=320x180:rate=24 -t 4 -an \
             -c:v libx264 -pix_fmt yuv420p -movflags +faststart \
@@ -42,7 +43,7 @@ jobs:
           imp = "import 'dart:io';\n"
           anchor = '  WidgetsFlutterBinding.ensureInitialized();\n'
           assert s.count(imp) == 1 and s.count(anchor) == 1
-          p.write_text(s.replace(imp, imp+"\nimport '../tool/macos_candidate_playback_probe.dart';\n")
+          p.write_text(s.replace(imp, imp+"\nimport '_ci_macos_candidate_playback_probe.dart';\n")
                         .replace(anchor, anchor+'''
             if (const bool.fromEnvironment('DAVIEWER_CI_PLAYER_PROBE') &&
                 Platform.environment['DAVIEWER_CI_PLAYER_PROBE'] == '1') {
