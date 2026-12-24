@@ -11,33 +11,10 @@ fi
 
 rm -rf dist/release && mkdir -p dist/release
 for attempt in 1 2 3 4 5; do flutter pub get && break || { test "$attempt" = 5 && exit 1; sleep 15; }; done
-case "$RUNNER_OS" in
-  Linux)
-    if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PROPERTIES:-}" ]; then
-      echo "$KEYSTORE_B64" | base64 --decode > android/app/upload-keystore.p12
-      printf '%s' "$KEYSTORE_PROPERTIES" > android/key.properties
-      flutter build apk --release --target-platform android-arm64,android-arm --split-debug-info=build/app/outputs/symbols --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
-      cp build/app/outputs/flutter-apk/app-release.apk "dist/release/DAViewer-v$RELEASE_VERSION.apk"
-    elif [ "${DRY_RUN:-false}" = true ]; then
-      echo "Signing secret unavailable in pull request; building an unsigned dry-run APK."
-      flutter build apk --debug --target-platform android-arm64 --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
-      cp build/app/outputs/flutter-apk/app-debug.apk "dist/release/DAViewer-v$RELEASE_VERSION.apk"
-    else
-      echo "KEYSTORE_B64/KEYSTORE_PROPERTIES are required for release APK builds" >&2
-      exit 1
-    fi
-    ;;
-  macOS)
-    flutter build macos --release --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
-    (cd build/macos/Build/Products/Release && zip -r -y "DAViewer-v$RELEASE_VERSION-macos-unsigned-preview.zip" DAViewer.app)
-    cp "build/macos/Build/Products/Release/DAViewer-v$RELEASE_VERSION-macos-unsigned-preview.zip" dist/release/
-    ;;
-  Windows)
-    flutter build windows --release --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
-    windows_release_dir="build/windows/x64/runner/Release"
-    # Copy the notice from the package Flutter actually resolved. The fvp
-    # wrapper's BSD notice is not the license for its native dependencies.
-    python - "$windows_release_dir" <<'PY'
+# Keep these exact notices for the Dart plugin wrapper and DAViewer itself.
+# They do not serve as license notices for the separately shipped native SDK.
+write_desktop_notices() {
+    python - "$1" <<'PY'
 import hashlib
 import json
 import sys
@@ -62,15 +39,16 @@ except OSError as error:
 # Verified from pub.dev fvp 0.40.0, with archive SHA-256 checked against pubspec.lock.
 expected = "79f6f1ed0d1ca6e9e8c1b37434267e37433d7b3264ef5586647e1ac517621e7e"
 if hashlib.sha256(fvp_notice).hexdigest() != expected:
-    raise SystemExit("fvp LICENSE has changed. Review it before distributing the Windows build.")
+    raise SystemExit("fvp LICENSE has changed. Review it before distributing the desktop build.")
 
 release_dir = Path(sys.argv[1])
 (release_dir / "LICENSE-fvp.txt").write_bytes(fvp_notice)
 (release_dir / "LICENSE-DAViewer.txt").write_bytes(Path("LICENSE").read_bytes())
 PY
-    windows_zip="dist/release/DAViewer-v$RELEASE_VERSION-windows.zip"
-    powershell -Command "Compress-Archive -Path '$windows_release_dir/*' -DestinationPath '$windows_zip'"
-    python - "$windows_zip" "$windows_release_dir" <<'PY'
+}
+
+verify_desktop_zip() {
+    python - "$@" <<'PY'
 import sys
 import zipfile
 from pathlib import Path
@@ -78,14 +56,49 @@ from pathlib import Path
 release_dir = Path(sys.argv[2])
 with zipfile.ZipFile(sys.argv[1]) as archive:
     entries = {entry.filename.lower(): entry for entry in archive.infolist()}
-    missing = [name for name in ("fvp.dll", "mdk.dll") if name not in entries or not entries[name].file_size]
+    missing = [name for name in sys.argv[3:] if name.lower() not in entries or not entries[name.lower()].file_size]
     if missing:
-        raise SystemExit("Windows ZIP is missing the video backend: " + ", ".join(missing))
+        raise SystemExit("Desktop ZIP is missing the video backend: " + ", ".join(missing))
     for name in ("LICENSE-fvp.txt", "LICENSE-DAViewer.txt"):
         entry = entries.get(name.lower())
         if entry is None or not entry.file_size or archive.read(entry) != (release_dir / name).read_bytes():
-            raise SystemExit(f"Windows ZIP is missing the expected copyright notice: {name}")
-    print("Windows ZIP contains fvp.dll, mdk.dll, and the fvp and DAViewer copyright notices")
+            raise SystemExit(f"Desktop ZIP is missing the expected copyright notice: {name}")
+    print("Desktop ZIP contains verified fvp and DAViewer copyright notices")
 PY
+}
+
+case "$RUNNER_OS" in
+  Linux)
+    if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PROPERTIES:-}" ]; then
+      echo "$KEYSTORE_B64" | base64 --decode > android/app/upload-keystore.p12
+      printf '%s' "$KEYSTORE_PROPERTIES" > android/key.properties
+      flutter build apk --release --target-platform android-arm64,android-arm --split-debug-info=build/app/outputs/symbols --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
+      cp build/app/outputs/flutter-apk/app-release.apk "dist/release/DAViewer-v$RELEASE_VERSION.apk"
+    elif [ "${DRY_RUN:-false}" = true ]; then
+      echo "Signing secret unavailable in pull request; building an unsigned dry-run APK."
+      flutter build apk --debug --target-platform android-arm64 --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
+      cp build/app/outputs/flutter-apk/app-debug.apk "dist/release/DAViewer-v$RELEASE_VERSION.apk"
+    else
+      echo "KEYSTORE_B64/KEYSTORE_PROPERTIES are required for release APK builds" >&2
+      exit 1
+    fi
+    ;;
+  macOS)
+    flutter build macos --release --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
+    macos_release_dir="build/macos/Build/Products/Release"
+    macos_zip="DAViewer-v$RELEASE_VERSION-macos-unsigned-preview.zip"
+    write_desktop_notices "$macos_release_dir"
+    # Place notices beside the app so the app bundle and its signature are untouched.
+    (cd "$macos_release_dir" && zip -r -y "$macos_zip" DAViewer.app LICENSE-fvp.txt LICENSE-DAViewer.txt)
+    verify_desktop_zip "$macos_release_dir/$macos_zip" "$macos_release_dir"
+    cp "$macos_release_dir/$macos_zip" dist/release/
+    ;;
+  Windows)
+    flutter build windows --release --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
+    windows_release_dir="build/windows/x64/runner/Release"
+    write_desktop_notices "$windows_release_dir"
+    windows_zip="dist/release/DAViewer-v$RELEASE_VERSION-windows.zip"
+    powershell -Command "Compress-Archive -Path '$windows_release_dir/*' -DestinationPath '$windows_zip'"
+    verify_desktop_zip "$windows_zip" "$windows_release_dir" fvp.dll mdk.dll
     ;;
 esac
