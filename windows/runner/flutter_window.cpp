@@ -136,6 +136,8 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   // Activation belongs to the top-level HWND, not Flutter's currently
   // focused child. WebView2 can take input focus without deactivating the app.
   if (message == WM_TIMER && wparam == kConfirmBackground) {
+    if (!background_confirmation_pending_) return 0;
+    background_confirmation_pending_ = false;
     ::KillTimer(hwnd, kConfirmBackground);
     NotifyActivation(IsViewerForeground(hwnd));
     return 0;
@@ -143,11 +145,14 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (message == kReadTopLevelActivation) {
     if (IsViewerForeground(hwnd)) {
       ::KillTimer(hwnd, kConfirmBackground);
+      background_confirmation_pending_ = false;
       NotifyActivation(true);
-    } else if (activation_state_) {
+    } else if (activation_state_ && !background_confirmation_pending_) {
       // Win32 can briefly report no active window while focus crosses into
       // or between composition helpers. Confirm genuine focus loss once.
-      if (!::SetTimer(hwnd, kConfirmBackground, kFocusHandoffMs, nullptr)) {
+      background_confirmation_pending_ =
+          ::SetTimer(hwnd, kConfirmBackground, kFocusHandoffMs, nullptr) != 0;
+      if (!background_confirmation_pending_) {
         NotifyActivation(false);
       }
     }
@@ -156,6 +161,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if ((message == WM_SIZE && wparam == SIZE_MINIMIZED) ||
       (message == WM_SHOWWINDOW && !wparam)) {
     ::KillTimer(hwnd, kConfirmBackground);
+    background_confirmation_pending_ = false;
     NotifyActivation(false);
   }
   if (message == WM_ACTIVATEAPP || message == WM_ACTIVATE ||
