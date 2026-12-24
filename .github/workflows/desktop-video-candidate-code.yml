@@ -1,0 +1,25 @@
+name: Desktop video code candidate (no publish)
+on:
+  push:
+    branches: [codex/desktop-webview-integration]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5fb6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: 3.47.1
+          cache: true
+      - name: Resolve, analyze, and run targeted video tests
+        run: |
+          flutter pub get
+          dart format lib/features/artwork/desktop_artwork_video.dart lib/features/artwork/media_viewer.dart test/desktop_artwork_video_test.dart
+          git --no-pager diff -- lib/features/artwork/desktop_artwork_video.dart lib/features/artwork/media_viewer.dart test/desktop_artwork_video_test.dart
+          flutter analyze --no-pub lib/features/artwork/desktop_artwork_video.dart lib/features/artwork/media_viewer.dart test/desktop_artwork_video_test.dart
+          flutter test --no-pub test/desktop_artwork_video_test.dart test/video_playback_test.dart
