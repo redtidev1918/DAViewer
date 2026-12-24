@@ -1,0 +1,18 @@
+name: Compare historical avbuild patch outcomes (no upload)
+on:
+  push:
+    branches: [codex/replay-windows-ffmpeg-patches]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Reproduce the source patch phase
+        run: |
+          python3 scripts/build-windows-ffmpeg-source-inputs.py "$RUNNER_TEMP/source-inputs.zip"
+          python3 scripts/probe-windows-ffmpeg-patch-replay.py "$RUNNER_TEMP/source-inputs.zip"
