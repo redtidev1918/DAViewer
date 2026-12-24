@@ -1,0 +1,72 @@
+name: Probe optional Windows decoders (no upload)
+on:
+  push:
+    branches: [codex/windows-optional-decoder-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare Windows setup dependency
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+          "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: 3.47.1
+          channel: stable
+      - name: Build Windows viewer probe with production desktop plugins
+        shell: bash
+        run: flutter build windows --release --target=tool/windows_native_playback_probe.dart
+      - name: Compare original and experimental no-RAW/no-NVIDIA ZIP contents and playback
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $fixture = Join-Path $env:RUNNER_TEMP 'playback-fixtures'
+          New-Item -ItemType Directory -Path $fixture | Out-Null
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
+          ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=160x90:rate=24' -t 3 -an -c:v libx264 -pix_fmt yuv420p (Join-Path $fixture 'fixture.mp4')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create H.264 fixture' }
+          ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=160x90:rate=24' -t 3 -an -c:v libvpx-vp9 -pix_fmt yuv420p (Join-Path $fixture 'fixture.webm')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create VP9 fixture' }
+          $original = (Resolve-Path 'build/windows/x64/runner/Release').Path
+          $candidate = Join-Path $env:RUNNER_TEMP 'no-optional-codecs'
+          Copy-Item $original $candidate -Recurse
+          $optional = @('mdk-braw.dll','mdk-r3d.dll','mdk-nvjp2k.dll')
+          foreach ($optionalDll in $optional) {
+            $path = Join-Path $candidate $optionalDll
+            if (-not (Test-Path $path)) { throw "Expected the original Windows package to contain $optionalDll" }
+            Remove-Item -LiteralPath $path
+          }
+          foreach ($dll in @('fvp.dll','mdk.dll','ffmpeg-9.dll','libass.dll')) {
+            $originalHash = (Get-FileHash (Join-Path $original $dll)).Hash
+            $candidateHash = (Get-FileHash (Join-Path $candidate $dll)).Hash
+            if ($originalHash -ne $candidateHash) { throw "Core binary changed: $dll" }
+            Write-Output "Identical core DLL ${dll}: $originalHash"
+          }
+          $zip = Join-Path $env:RUNNER_TEMP 'probe-not-for-distribution.zip'
+          Compress-Archive -Path (Join-Path $candidate '*') -DestinationPath $zip
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            foreach ($dll in $optional) {
+              if ($null -ne $archive.GetEntry($dll)) { throw "Unexpected optional codec in ZIP: $dll" }
+            }
+          } finally { $archive.Dispose() }
+          $env:DAVIEWER_PLAYBACK_PROBE_FIXTURES = $fixture
+          foreach ($case in @(@{Label='original'; Directory=$original}, @{Label='candidate'; Directory=$candidate})) {
+            $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT = Join-Path $env:RUNNER_TEMP ("playback-" + $case.Label + ".json")
+            $exe = Join-Path $case.Directory 'daviewer.exe'
+            $p = Start-Process $exe -WorkingDirectory $case.Directory -PassThru
+            if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force ; throw "$($case.Label) timed out" }
+            if (-not (Test-Path $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT)) { throw "$($case.Label) exit $($p.ExitCode) without result" }
+            $result = Get-Content $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT -Raw
+            Write-Output "$($case.Label) $result"
+            if ($p.ExitCode -ne 0 -or -not ($result | ConvertFrom-Json).ok) { throw "$($case.Label) playback check failed" }
+          }
