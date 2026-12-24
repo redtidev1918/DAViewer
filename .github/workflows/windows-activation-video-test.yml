@@ -1,0 +1,270 @@
+name: Windows activation and Play regression (no upload)
+on:
+  push:
+    branches: [codex/windows-activation-video-candidate]
+    paths:
+      - '.github/workflows/windows-activation-video-test.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 1c44cfecee4d9c289b63acc91662533983316aca
+          path: _isolated_probe_source
+          persist-credentials: false
+      - name: Prepare Windows unzip dependency
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+          "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: 3.47.1
+          cache: true
+      - name: Wire a passive controller tap to read actual media states
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          grep -F 'project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);' windows/runner/main.cpp
+          mkdir -p tool
+          cp _isolated_probe_source/tool/{desktop_artwork_switch_probe.dart,run-desktop-artwork-switch-probe.py} tool/
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('lib/features/artwork/desktop_artwork_video.dart')
+          s = p.read_text(encoding='utf-8')
+          a = 'super.key, required this.url, this.aspectRatio}'
+          b = '  final double? aspectRatio;'
+          c = '          if (mounted && generation == _generation) _browser = controller;'
+          assert all(s.count(anchor) == 1 for anchor in (a, b, c))
+          s = s.replace(a, 'super.key, required this.url, this.aspectRatio, this.debugProbe}')
+          s = s.replace(b, b + '\n  final ValueChanged<InAppWebViewController>? debugProbe;')
+          s = s.replace(c, '          if (mounted && generation == _generation) {\n'
+                           '            _browser = controller;\n'
+                           '            widget.debugProbe?.call(controller);\n'
+                           '          }')
+          p.write_text(s, encoding='utf-8')
+          p = Path('tool/desktop_artwork_switch_probe.dart')
+          s = p.read_text(encoding='utf-8')
+          a = '    final nav = _navigation.currentState!;'
+          s = s.replace(a, "    final gate = File(Platform.environment['DA_SWITCH_START']!);\n"
+                           "    for (var i = 0; !gate.existsSync() && i < 250; i++) {\n"
+                           "      await Future<void>.delayed(const Duration(milliseconds: 50));\n"
+                           "    }\n"
+                           "    if (!gate.existsSync()) throw StateError('Missing native window handshake');\n" + a)
+          s = s.replace("  while (DateTime.now().isBefore(deadline)) {", "  Map<String, dynamic>? last;\n  while (DateTime.now().isBefore(deadline)) {")
+          s = s.replace("paused: v.paused, error: v.error?.code ?? null,", "paused: v.paused, error: v.error?.code ?? null,\n"
+                        "            muted: v.muted, ready: v.readyState, network: v.networkState,\n"
+                        "            hasFocus: document.hasFocus(), visibility: document.visibilityState,\n"
+                        "            activation: navigator.userActivation?.hasBeenActive ?? null,\n"
+                        "            prompt: document.querySelector('#start')?.hidden === false,\n"
+                        "            promptX: (()=>{const b=document.querySelector('#start')?.getBoundingClientRect();return b ? (b.left+b.width/2)/innerWidth : null;})(),\n"
+                        "            promptY: (()=>{const b=document.querySelector('#start')?.getBoundingClientRect();return b ? (b.top+b.height/2)/innerHeight : null;})(),")
+          s = s.replace('final values = Map<String, dynamic>.from(state);', 'final values = Map<String, dynamic>.from(state);\n        last = values;')
+          s = s.replace("Desktop media did not reach expected playback state'", "Desktop media did not reach expected playback state; platform=${WidgetsBinding.instance.lifecycleState}; media=$last'")
+          # Read the existing Play button bounds only; do not call click() from JS.
+          helper = '\n'.join([
+              "Future<bool> _playWithMouse(InAppWebViewController web, GlobalKey target) async {",
+              "  final state = await _waitFor(web, (s) => s['paused'] == false ||",
+              "      (s['prompt'] == true && (s['ready'] as num) >= 2));",
+              "  if (state['paused'] == false) return false;",
+              "  final context = target.currentContext!;",
+              "  final box = context.findRenderObject()! as RenderBox;",
+              "  final point = box.localToGlobal(Offset(",
+              "    box.size.width * (state['promptX'] as num),",
+              "    box.size.height * (state['promptY'] as num),",
+              "  ));",
+              "  final scale = View.of(context).devicePixelRatio;",
+              "  await _nativeCommand({'x': point.dx * scale, 'y': point.dy * scale});",
+              "  return true;",
+              "}",
+              "",
+              "Future<void> _nativeCommand(Map<String, Object> command) async {",
+              "  final marker = File(Platform.environment['DA_CLICK_REQUEST']!);",
+              "  final reply = File(Platform.environment['DA_CLICK_REPLY']!);",
+              "  if (reply.existsSync()) reply.deleteSync();",
+              "  await marker.writeAsString(jsonEncode(command), flush: true);",
+              "  for (var attempt = 0; attempt < 80 && !reply.existsSync(); ++attempt) {",
+              "    await Future<void>.delayed(const Duration(milliseconds: 50));",
+              "  }",
+              "  if (!reply.existsSync()) throw StateError('Native input was not delivered');",
+              "}",
+              "",
+          ])
+          s = s.replace('Future<Map<String, dynamic>> _waitFor(', helper + '\nFuture<Map<String, dynamic>> _waitFor(')
+          s = s.replace('      final opened = nav.push', '      final target = GlobalKey();\n      final opened = nav.push')
+          s = s.replace("              url: '$origin/fixture.$format',", "              key: target,\n              url: '$origin/fixture.$format',")
+          marker = '      final played = await _waitFor'
+          assert s.count(marker) == 1
+          s = s.replace(marker, "      final gesture = await _playWithMouse(web, target);\n      var resumeGesture = false;\n" + marker)
+          s = s.replace("        await _waitFor(web, (s) => s['paused'] == false);", "        resumeGesture = await _playWithMouse(web, target);\n        await _waitFor(web, (s) => s['paused'] == false);")
+          marker = '      if (index == 0) {'
+          assert s.count(marker) == 1
+          focus_check = '\n'.join([
+              "      var focusResumeGesture = false;",
+              "      if (index == 0) {",
+              "        await _nativeCommand({'focus': 'other'});",
+              "        await _waitFor(web, (s) => s['paused'] == true);",
+              "        await _nativeCommand({'focus': 'return'});",
+              "        focusResumeGesture = await _playWithMouse(web, target);",
+              "        await _waitFor(web, (s) => s['paused'] == false);",
+              "      }",
+              "",
+          ])
+          s = s.replace(marker, focus_check + marker)
+          s = s.replace("'width': played['width'],", "'width': played['width'],\n        'activation': played['activation'],\n        'muted': played['muted'],\n        'gesture': gesture,\n        'resumeGesture': resumeGesture,\n        'appFocusCycle': index == 0,\n        'focusResumeGesture': focusResumeGesture,")
+          p.write_text(s, encoding='utf-8')
+          p = Path('tool/run-desktop-artwork-switch-probe.py')
+          s = p.read_text(encoding='utf-8').replace(
+              "TemporaryDirectory(prefix='daviewer-switch-')",
+              "TemporaryDirectory(prefix='daviewer-switch-', ignore_cleanup_errors=True)")
+          s = s.replace('print(json.dumps(result))', "print(json.dumps({'result': result, 'early_app_exit_code': child.poll()}), flush=True)")
+          helper = """
+          def prepare_focus(pid, force):
+              from ctypes import wintypes
+              user = ctypes.windll.user32
+              owner = wintypes.DWORD()
+              user.GetForegroundWindow.restype = wintypes.HWND
+              deadline = time.monotonic() + 8
+              while time.monotonic() < deadline:
+                  foreground = user.GetForegroundWindow()
+                  user.GetWindowThreadProcessId(foreground, ctypes.byref(owner))
+                  if owner.value == pid:
+                      return owner.value == pid
+                  callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+                  handles = []
+                  @callback_type
+                  def collect(hwnd, _):
+                      visible_pid = wintypes.DWORD()
+                      user.GetWindowThreadProcessId(hwnd, ctypes.byref(visible_pid))
+                      if visible_pid.value == pid and user.IsWindowVisible(hwnd):
+                          handles.append(hwnd)
+                      return True
+                  user.EnumWindows(collect, 0)
+                  if handles and not force:
+                      return False
+                  if handles:
+                      hwnd = wintypes.HWND(handles[0])
+                      user.ShowWindow(hwnd, 9)
+                      user.SetForegroundWindow(hwnd)
+                  time.sleep(.15)
+              return False
+
+          """
+          s = s.replace('\ndef main():', '\n' + helper + 'def main():')
+          s = s.replace("DA_SWITCH_ORIGIN=f'http://localhost:{server.server_port}')",
+                        "DA_SWITCH_ORIGIN=f'http://localhost:{server.server_port}',\n                       DA_SWITCH_START=str(root / 'start'))")
+          s = s.replace('                        deadline = time.monotonic() + 220', "                        force = os.environ.get('DA_FOCUS_MODE') == 'focus'\n"
+                        "                        print('Native launch foreground: %s (requested focus: %s)' % (prepare_focus(child.pid, force), force), flush=True)\n"
+                        "                        (root / 'start').touch()\n"
+                        "                        deadline = time.monotonic() + 220")
+          helper2 = """
+          _foreign_window = None
+          _fixture_window = None
+
+          def switch_focus(pid, target):
+              global _foreign_window, _fixture_window
+              from ctypes import wintypes
+              user = ctypes.windll.user32
+              user.GetForegroundWindow.restype = wintypes.HWND
+              user.CreateWindowExW.argtypes = [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR,
+                  wintypes.DWORD, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                  wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID]
+              user.CreateWindowExW.restype = wintypes.HWND
+              if target == 'other':
+                  _fixture_window = user.GetForegroundWindow()
+                  owner = wintypes.DWORD()
+                  user.GetWindowThreadProcessId(wintypes.HWND(_fixture_window), ctypes.byref(owner))
+                  if owner.value != pid:
+                      raise RuntimeError('Fixture app not foreground before focus-loss test')
+                  _foreign_window = user.CreateWindowExW(8, 'STATIC', 'Fixture-only focus control',
+                      0x10CF0000, 50, 50, 240, 160, None, None, None, None)
+                  if not _foreign_window:
+                      raise RuntimeError('Could not create a second native top-level test window')
+                  user.SetForegroundWindow(wintypes.HWND(_foreign_window))
+                  user.SetCursorPos(100, 75)
+                  user.mouse_event(2, 0, 0, 0, 0)
+                  user.mouse_event(4, 0, 0, 0, 0)
+                  desired = _foreign_window
+              elif target == 'return' and _foreign_window and _fixture_window:
+                  user.SetForegroundWindow(wintypes.HWND(_fixture_window))
+                  user.DestroyWindow(wintypes.HWND(_foreign_window))
+                  _foreign_window = None
+                  desired = _fixture_window
+              else:
+                  raise RuntimeError('Unexpected fixture focus command')
+              for _ in range(50):
+                  if user.GetForegroundWindow() == desired:
+                      print('Native top-level foreground verified: ' + target, flush=True)
+                      return
+                  time.sleep(.06)
+              raise RuntimeError('Native top-level focus switch did not take effect: ' + target)
+
+          def click_native_player(pid, point):
+              from ctypes import wintypes
+              user = ctypes.windll.user32
+              user.GetForegroundWindow.restype = wintypes.HWND
+              owner = wintypes.DWORD()
+              hwnd = user.GetForegroundWindow()
+              user.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+              if owner.value != pid:
+                  raise RuntimeError('Refusing to click a window not owned by fixture process')
+              origin = wintypes.POINT(0, 0)
+              if not user.ClientToScreen(wintypes.HWND(hwnd), ctypes.byref(origin)):
+                  raise RuntimeError('Cannot find client coordinates of fixture app')
+              x, y = origin.x + int(point['x']), origin.y + int(point['y'])
+              if not user.SetCursorPos(x, y):
+                  raise RuntimeError('Cannot move the mouse on this CI desktop')
+              time.sleep(.25)
+              user.mouse_event(2, 0, 0, 0, 0)
+              user.mouse_event(4, 0, 0, 0, 0)
+
+          """
+          s = s.replace('\ndef main():', '\n' + helper2 + 'def main():')
+          s = s.replace("DA_SWITCH_START=str(root / 'start'))", "DA_SWITCH_START=str(root / 'start'),\n"
+                        "                       DA_CLICK_REQUEST=str(root / 'click.json'),\n"
+                        "                       DA_CLICK_REPLY=str(root / 'clicked'))")
+          marker = '                            if report.is_file():'
+          assert s.count(marker) == 1
+          click_lines = [
+              "click = root / 'click.json'",
+              "if click.is_file() and os.environ.get('DA_GESTURE_MODE') == 'native':",
+              "    try:",
+              "        point = json.loads(click.read_text(encoding='utf-8'))",
+              "    except json.JSONDecodeError:",
+              "        point = None",
+              "    if point is not None:",
+              "        click.unlink()",
+              "        if 'focus' in point:",
+              "            switch_focus(child.pid, point['focus'])",
+              "        else:",
+              "            click_native_player(child.pid, point)",
+              "        (root / 'clicked').touch()",
+          ]
+          s = s.replace(marker, ''.join('                            ' + line + '\n' for line in click_lines) + marker)
+          s = s.replace("                        if win:\n                            close_windows_window(child.pid)",
+                        "                        if os.environ.get('DA_GESTURE_MODE') == 'native':\n"
+                        "                            if not any(case['gesture'] for case in result['cases']) or not all(not case['muted'] and (not case['gesture'] or case['activation']) for case in result['cases']):\n"
+                        "                                raise RuntimeError('Playback did not retain real user activation and unmuted state')\n"
+                        "                        if win:\n                            close_windows_window(child.pid)")
+          compile(s, str(p), 'exec')
+          p.write_text(s, encoding='utf-8')
+          PY
+          git diff -- lib/features/artwork/desktop_artwork_video.dart windows/runner/main.cpp
+          flutter pub get
+          if grep -q '^  fvp:' pubspec.lock; then echo 'Unexpected fvp'; exit 1; fi
+      - name: Compile production widget into the isolated test app
+        shell: bash
+        run: |
+          flutter build windows --release --target=tool/desktop_artwork_switch_probe.dart
+          command -v ffmpeg >/dev/null || choco install ffmpeg -y --no-progress
+      - name: Check native Play, top-level focus loss, and route cleanup
+        shell: bash
+        run: |
+          DA_FOCUS_MODE=focus DA_GESTURE_MODE=native python tool/run-desktop-artwork-switch-probe.py
