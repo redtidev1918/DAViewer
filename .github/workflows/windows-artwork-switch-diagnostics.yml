@@ -137,9 +137,34 @@ jobs:
           New-ItemProperty -Path $key -Name DumpType -PropertyType DWord -Value 1 -Force | Out-Null
           New-ItemProperty -Path $key -Name DumpCount -PropertyType DWord -Value 3 -Force | Out-Null
           "DAVIEWER_DIAGNOSTIC_START=$([DateTime]::UtcNow.ToString('o'))" >> $env:GITHUB_ENV
-      - name: Exercise 24 play and return cycles with network fixtures
-        shell: bash
-        run: python tool/run-desktop-artwork-switch-probe.py
+      - name: Exercise the same widget under Windows debugger
+        shell: pwsh
+        run: |
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+          if (-not (Test-Path $kit)) { throw 'Windows Kit x64 debugger missing' }
+          $env:DAVIEWER_TEST_CDB = $kit
+          $env:DAVIEWER_TEST_SYMS = "$PWD\build\windows\x64\runner\Release;$PWD\build\windows\x64\plugins\flutter_inappwebview_windows\Release;srv*$env:RUNNER_TEMP\daviewer-sym-cache*https://msdl.microsoft.com/download/symbols"
+          @'
+          from pathlib import Path
+          p = Path('tool/run-desktop-artwork-switch-probe.py')
+          s = p.read_text(encoding='utf-8')
+          old = "child = subprocess.Popen([str(executable)], cwd=executable.parent,"
+          new = """
+                    debugger = env['DAVIEWER_TEST_CDB']
+                    cmds = 'sxd -c2 ".exr -1; .ecxr; kpn 25; lm m flutter*; lm m daviewer*; qd" av; g'
+                    args = [debugger, '-G', '-y', env['DAVIEWER_TEST_SYMS'], '-c', cmds, str(executable)]
+                    child = subprocess.Popen(args, cwd=executable.parent,""".lstrip("\n")
+          assert s.count(old) == 1
+          s = s.replace('                    ' + old, new)
+          if old in s:
+              raise RuntimeError('Debugger did not replace the original launched process')
+          s = s.replace("[-4500:]", "[-16000:]")
+          compile(s, str(p), 'exec')
+          p.write_text(s, encoding='utf-8')
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw 'Could not instrument the ephemeral test harness' }
+          python tool/run-desktop-artwork-switch-probe.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Read application fault and native stack without uploading dumps
         if: always()
         shell: pwsh
