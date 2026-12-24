@@ -1,7 +1,7 @@
-name: Check official MDK 0.40.1 against v0.7.7 native bytes
+name: Check official MDK 0.41.0 against v0.7.7 native bytes
 on:
   push:
-    branches: [codex/compare-official-mdk-0401]
+    branches: [codex/compare-official-mdk-0410]
 permissions:
   contents: read
 jobs:
@@ -29,8 +29,7 @@ jobs:
              "mdk-r3d.dll": "2db9532072dbd6f7a7c9fafb9482f734660da1b6f94cb6a40e43400d71f1297c",
           }
           assets = {
-             "mdk-sdk-apple.tar.xz": "6ee77a449330c90120073a3ff0ffa99a7084b38c0718ee58e5a49ede1fd74ef1",
-             "mdk-sdk-windows-x64-vs2026.7z": "15b37964a57c62edd4abd078c5866cd4ff35f70c0dd1ca1b0a3d463213df8338",
+             "mdk-sdk-windows-x64-vs2026.7z": "423eb21a631ecbf563e30861b7af943c0e8238b09764fa27527f678b2a441254",
           }
           def selected(n):
               return Path(n).name in expected or re.search(r"(^|/)(?:license|copying|notice)[^/]*$",n,re.I)
@@ -45,7 +44,7 @@ jobs:
               else:
                   print("NOTICE",n,a, " | ".join(data.decode("utf-8","replace").splitlines()[:12])[:1800])
           for name, sha in assets.items():
-              url = "https://github.com/wang-bin/mdk-sdk/releases/download/v0.40.1/" + name
+              url = "https://github.com/wang-bin/mdk-sdk/releases/download/v0.41.0/" + name
               with urllib.request.urlopen(url,timeout=45) as res: data = res.read()
               assert hashlib.sha256(data).hexdigest() == sha
               print("VERIFIED", url, sha)
