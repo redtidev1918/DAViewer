@@ -30,6 +30,9 @@ jobs:
             -i testsrc2=size=320x180:rate=24 -t 4 -an \
             -c:v libx264 -pix_fmt yuv420p -movflags +faststart \
             assets/ci-player-probe.mp4
+          ffmpeg -hide_banner -loglevel error -f lavfi \
+            -i testsrc2=size=320x180:rate=24 -t 4 -an \
+            -c:v libvpx-vp9 -pix_fmt yuv420p assets/ci-player-probe.webm
           python3 - <<'PY'
           from pathlib import Path
           import plistlib
@@ -119,7 +122,10 @@ jobs:
                       raise SystemExit('Unexpected native dependency: '+link)
           from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
           from threading import Thread
-          body = Path('assets/ci-player-probe.mp4').read_bytes()
+          fixtures = {
+              '/probe.mp4': ('video/mp4', Path('assets/ci-player-probe.mp4').read_bytes()),
+              '/probe.webm': ('video/webm', Path('assets/ci-player-probe.webm').read_bytes()),
+          }
           requests = []
           class MediaHandler(BaseHTTPRequestHandler):
               def do_HEAD(self):
@@ -127,9 +133,10 @@ jobs:
               def do_GET(self):
                   self.send_media(True)
               def send_media(self, payload):
-                  if self.path != '/probe.mp4':
+                  if self.path not in fixtures:
                       self.send_error(404)
                       return
+                  content_type, body = fixtures[self.path]
                   first, last = 0, len(body) - 1
                   byte_range = self.headers.get('Range')
                   if byte_range is not None:
@@ -143,14 +150,14 @@ jobs:
                           self.send_error(416)
                           return
                   self.send_response(206 if byte_range else 200)
-                  self.send_header('Content-Type', 'video/mp4')
+                  self.send_header('Content-Type', content_type)
                   self.send_header('Accept-Ranges', 'bytes')
                   self.send_header('Content-Length', str(last-first+1))
                   if byte_range:
                       self.send_header('Content-Range', f'bytes {first}-{last}/{len(body)}')
                   self.end_headers()
                   if payload:
-                      requests.append((first,last))
+                      requests.append((self.path,first,last))
                       try:
                           self.wfile.write(body[first:last+1])
                       except (BrokenPipeError, ConnectionResetError):
@@ -170,10 +177,12 @@ jobs:
               try:
                   probe('loopback network MP4', dict(env, DAVIEWER_CI_PLAYER_URL=
                         f'http://localhost:{server.server_port}/probe.mp4'))
+                  probe('loopback network VP9 WebM', dict(env, DAVIEWER_CI_PLAYER_URL=
+                        f'http://localhost:{server.server_port}/probe.webm'))
               finally:
                   server.shutdown()
                   thread.join(timeout=5)
-          if not requests:
-              raise SystemExit('No loopback media was requested')
+          if {entry[0] for entry in requests} != set(fixtures):
+              raise SystemExit('Expected traffic for both loopback formats')
           print(f'DAVIEWER_MACOS_NETWORK_PLAYBACK=PASS ({len(requests)} requests)')
           PY
