@@ -1,0 +1,13 @@
+This Windows package contains FFmpeg, licensed under the GNU Lesser
+General Public License version 2.1 or later. See LICENSE-FFmpeg-LGPL-2.1.txt.
+
+FFmpeg build: git-2026-12-13-e061d2c-avbuild
+FFmpeg upstream revision: https://github.com/FFmpeg/FFmpeg/tree/e061d2c014da9bb10af4b13179a78c940ec5a70c
+Downstream build project: https://github.com/wang-bin/avbuild
+
+FFmpeg is shipped as a shared library. The audited FFmpeg binary matches
+the one in the official MDK SDK 0.41.0 Windows x64 archive. This does not
+identify the provenance of the other MDK binaries in this package.
+The upstream revision above alone does not provide the corresponding
+source and build materials for the distributed binary. This notice
+only covers FFmpeg, not MDK or its other components.
