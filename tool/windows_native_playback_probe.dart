@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show AppExitType;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show ServicesBinding;
 import 'package:video_player/video_player.dart';
 
 Future<void> main() async {
@@ -69,7 +71,11 @@ Future<void> main() async {
     final single = Platform.environment['DAVIEWER_PLAYBACK_PROBE_ONLY'];
     final names = single == null ? ['fixture.mp4', 'fixture.webm'] : [single];
     for (final name in names) {
-      final player = VideoPlayerController.networkUrl(
+      final local = Platform.environment['DAVIEWER_PLAYBACK_PROBE_LOCAL'] == '1';
+      final player = local ? VideoPlayerController.file(
+        File('${fixtures.path}${Platform.pathSeparator}$name'),
+        videoPlayerOptions: VideoPlayerOptions(allowBackgroundPlayback: true),
+      ) : VideoPlayerController.networkUrl(
         Uri.parse('http://127.0.0.1:${server.port}/$name'),
         videoPlayerOptions: VideoPlayerOptions(allowBackgroundPlayback: true),
       );
@@ -78,7 +84,9 @@ Future<void> main() async {
         final size = player.value.size;
         if (size.width <= 0 || size.height <= 0 ||
             player.value.duration.inMilliseconds < 2500) {
-          throw StateError('$name: no valid frame size or duration');
+          throw StateError('$name: no valid frame size or duration: '+
+              '${size.width}x${size.height}, ${player.value.duration.inMilliseconds}ms; '+
+              'initialized=${player.value.isInitialized}, error=${player.value.errorDescription}');
         }
         current.value = player;
         await player.play();
@@ -112,10 +120,10 @@ Future<void> main() async {
     await listener.cancel();
     await server.close(force: true);
     await output.writeAsString(jsonEncode({'ok': true, 'results': results}));
-    exit(0);
+    await ServicesBinding.instance.exitApplication(AppExitType.required);
   } catch (error, trace) {
     await server?.close(force: true);
     await output.writeAsString(jsonEncode({'ok': false, 'error': '$error', 'trace': '$trace'}));
-    exit(1);
+    await ServicesBinding.instance.exitApplication(AppExitType.required, 1);
   }
 }
