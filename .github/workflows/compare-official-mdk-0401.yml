@@ -1,0 +1,67 @@
+name: Check official MDK 0.40.1 against v0.7.7 native bytes
+on:
+  push:
+    branches: [codex/compare-official-mdk-0401]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify official archives and compare selected native members
+        run: |
+          python3 - <<'PY'
+          import hashlib, io, re, os, tarfile, shutil, subprocess, urllib.request
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          expected = {
+             "libffmpeg.9.dylib": "c3ef46634fcbdee9cdefcb570b5c13f6decb3ce827e2429e37f983bdec308700",
+             "libass.dylib": "cca30310a2aec1651314a50ed2da082e1c2890d89a8173163c5bcfe38fe0d3a1",
+             "libdav1d.dylib": "89edf51c73a4248ff42fbb25213b7be0557f103fe0f5ff58c2aaeb9f8923a475",
+             "libmdk-r3d.dylib": "8a64c82475546de26af451e0750c72ef16e2cb34e22eab38152bbbc45305305b",
+             "libmdk-braw.dylib": "804da20183564f94c74ef8e9b085273cab6cdc1a05cdcf33e624dd82c7d71190",
+             "mdk": "256fa88258f047001716d375a4e4a953562b7caed50ab04a616bc952fdf9f873",
+             "mdk.dll": "95ee7fe0b7693b9d0e16e5446f6041a29b8cbb99f65d29ffd51c86d9aa673d8d",
+             "ffmpeg-9.dll": "b119ae1ccea8ad6fb76971d77930937593903711f4ce872e9907da86cf9f6dbd",
+             "libass.dll": "0940fc116c124555ef1c7ba8aa1278262d2acce4e343a54c1a96ce7cd102c5de",
+             "mdk-braw.dll": "087d3f3b3e150bc717dd707b021dc11cafd1182d091e0f06e09a8ed36581e9e3",
+             "mdk-nvjp2k.dll": "16de213c91186ffb3c94794d1b8f27dfbad9363e8ff77906a2c2c1bcf124df06",
+             "mdk-r3d.dll": "2db9532072dbd6f7a7c9fafb9482f734660da1b6f94cb6a40e43400d71f1297c",
+          }
+          assets = {
+             "mdk-sdk-apple.tar.xz": "6ee77a449330c90120073a3ff0ffa99a7084b38c0718ee58e5a49ede1fd74ef1",
+             "mdk-sdk-windows-x64-vs2026.7z": "15b37964a57c62edd4abd078c5866cd4ff35f70c0dd1ca1b0a3d463213df8338",
+          }
+          def selected(n):
+              return Path(n).name in expected or re.search(r"(^|/)(?:license|copying|notice)[^/]*$",n,re.I)
+          def record(n, data):
+              b = Path(n).name
+              a = hashlib.sha256(data).hexdigest()
+              if b in expected:
+                  print("IDENTICAL" if a == expected[b] else "DIFFERENT", n, a)
+                  if "ffmpeg" in b:
+                      for v in sorted(set(re.findall(rb"(?:FFmpeg version )?git-[\d-]{10,15}[-a-z0-9]{7,28}-avbuild",data))):
+                          print("FFMPEG VERSION",b,v.decode("ascii"))
+              else:
+                  print("NOTICE",n,a, " | ".join(data.decode("utf-8","replace").splitlines()[:12])[:1800])
+          for name, sha in assets.items():
+              url = "https://github.com/wang-bin/mdk-sdk/releases/download/v0.40.1/" + name
+              with urllib.request.urlopen(url,timeout=45) as res: data = res.read()
+              assert hashlib.sha256(data).hexdigest() == sha
+              print("VERIFIED", url, sha)
+              if name.endswith(".tar.xz"):
+                  with tarfile.open(fileobj=io.BytesIO(data),mode="r:xz") as t:
+                      for e in t:
+                          if e.isfile() and ("macos" in e.name.lower() or Path(e.name).name not in expected) and selected(e.name):
+                              record(e.name,t.extractfile(e).read())
+              else:
+                  with TemporaryDirectory() as d:
+                      p = Path(d) / name
+                      p.write_bytes(data)
+                      seven = shutil.which("7z") or shutil.which("7zz")
+                      assert seven
+                      for line in subprocess.check_output([seven,"l","-slt",str(p)], text=True).splitlines():
+                          if not line.startswith("Path = "): continue
+                          n = line.split(" = ",1)[1]
+                          if selected(n): record(n,subprocess.check_output([seven,"x","-so",str(p),n]))
+          PY
