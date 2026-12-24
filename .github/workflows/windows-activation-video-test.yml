@@ -51,6 +51,7 @@ jobs:
                            '            _browser = controller;\n'
                            '            widget.debugProbe?.call(controller);\n'
                            '          }')
+          s = s.replace("  window.daVideoFailed =", "  window.daIntentProbe = () => ({foreground,wantsPlayback,applyingHostPause});\n  window.daVideoFailed =")
           sync = "'window.daSetVisible?.($visible)'"
           assert s.count(sync) == 1
           s = s.replace(sync, ''''window.daNativeActivationProbe = {top: ${_windowsActivation?.active.value}, visible: $visible, covered: $_covered}; window.daSetVisible?.($visible)' ''')
@@ -69,6 +70,7 @@ jobs:
                         "            hasFocus: document.hasFocus(), visibility: document.visibilityState,\n"
                         "            activation: navigator.userActivation?.hasBeenActive ?? null,\n"
                         "            appActivation: window.daNativeActivationProbe ?? null,\n"
+                        "            intent: window.daIntentProbe?.() ?? null,\n"
                         "            prompt: document.querySelector('#start')?.hidden === false,\n"
                         "            promptX: (()=>{const b=document.querySelector('#start')?.getBoundingClientRect();return b ? (b.left+b.width/2)/innerWidth : null;})(),\n"
                         "            promptY: (()=>{const b=document.querySelector('#start')?.getBoundingClientRect();return b ? (b.top+b.height/2)/innerHeight : null;})(),")
