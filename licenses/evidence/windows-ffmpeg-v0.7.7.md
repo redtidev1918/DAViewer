@@ -54,11 +54,22 @@ its resolved hardware-acceleration libraries and reports it disabled
 `libcurl_protocol` because its dependencies were not satisfied. The
 inspected PE import table lists Microsoft platform and C/C++ runtime DLLs,
 but no separately imported oneVPL or curl DLL. In particular, the requested
-libcurl flag alone is not evidence that curl was included. The exact
-oneVPL/libmfx linkage and relevant versions still need evidence.
-The upstream job pulled unpinned dependency
-archives (`dep.7z` and a `libmdk-dep.zip` nightly) and did not record
-their digests. Confirm the actual linked inputs and their source and
-notices, preserve the applied patch result, and provide the corresponding
-source and build materials through a durable release location. The logs
-and expiring artifact links alone do not satisfy that delivery.
+libcurl flag alone is not evidence that curl was included. The matching avbuild x64 `ffmpeg-9.pdb` (SHA-256
+`bcbd2a32e276396fbcbf19fa72fde0a5fabf4b6d5f6a4c0d254fe7f56dbe05c4`)
+names the linked `tools/dep/windows/x64/lib/vpl.lib` and oneVPL object files.
+The producer's [Windows build log](https://github.com/wang-bin/devpkgs/actions/runs/46790088903/job/143150007025)
+builds that static library with lib.exe from
+[oneVPL 3a3ca48d176ceb9733c2ea81d4f16a17d6c1702c](https://github.com/wang-bin/oneVPL/tree/3a3ca48d176ceb9733c2ea81d4f16a17d6c1702c)
+and provides an [MIT license notice](https://github.com/wang-bin/oneVPL/blob/3a3ca48d176ceb9733c2ea81d4f16a17d6c1702c/LICENSE).
+The upstream job's downloaded nightly ZIP size (406,112,793 bytes)
+matches the last successful [dependency run's artifact 15564383808](https://github.com/wang-bin/devpkgs/actions/runs/46790088903/artifacts/15564383808),
+whose SHA-256 is `ccece76209c7d288eef429f676a6484d2903ca6234f84b9a5ed862ceb3344dba`.
+The consuming workflow did not record the downloaded archive digest,
+so this is a strong provenance match, not a verified input checksum.
+
+The upstream job also pulled an unpinned `dep.7z`. Check for any remaining
+linked inputs and prepare their source and notices, including the oneVPL
+notice for the identified static library. Preserve the applied patch
+result and provide the corresponding source and build materials through
+a durable release location. The logs and expiring artifact links alone
+do not satisfy that delivery.
