@@ -38,6 +38,12 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          if (Get-Command Get-WindowsFeature -ErrorAction SilentlyContinue) {
+            Get-WindowsFeature -Name Server-Media-Foundation | Format-Table DisplayName, Name, InstallState
+          }
+          foreach ($dll in @('mf.dll','mfplat.dll','mfreadwrite.dll')) {
+            Write-Output "OS $dll present: $(Test-Path (Join-Path $env:WINDIR "System32/$dll"))"
+          }
           $native = (Resolve-Path 'build/windows/x64/runner/Release').Path
           $player = Get-ChildItem $native -Recurse -File | Where-Object Name -match 'video_player_win'
           if ($null -eq $player) { throw 'Native Media Foundation plugin DLL is missing' }
@@ -54,26 +60,31 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Could not create VP9 fixture' }
           $env:DAVIEWER_PLAYBACK_PROBE_FIXTURES = $fixture
           $pass = @{}
-          foreach ($name in @('fixture.mp4','fixture.webm')) {
-            $env:DAVIEWER_PLAYBACK_PROBE_ONLY = $name
-            $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT = Join-Path $env:RUNNER_TEMP ("mf-" + $name + ".json")
-            $p = Start-Process (Join-Path $native 'daviewer.exe') -WorkingDirectory $native -PassThru
-            if (-not $p.WaitForExit(80000)) {
-              Stop-Process -Id $p.Id -Force
-              Write-Output "$name FAILED (process timed out)"
-              $pass[$name] = $false
-              continue
+          foreach ($mode in @('network','local')) {
+            $env:DAVIEWER_PLAYBACK_PROBE_LOCAL = if ($mode -eq 'local') { '1' } else { '0' }
+            foreach ($name in @('fixture.mp4','fixture.webm')) {
+              $key = "$mode-$name"
+              $env:DAVIEWER_PLAYBACK_PROBE_ONLY = $name
+              $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT = Join-Path $env:RUNNER_TEMP ("mf-" + $key + ".json")
+              $p = Start-Process (Join-Path $native 'daviewer.exe') -WorkingDirectory $native -PassThru
+              if (-not $p.WaitForExit(80000)) {
+                Stop-Process -Id $p.Id -Force
+                Write-Output "$key FAILED (process timed out)"
+                $pass[$key] = $false
+                continue
+              }
+              if (-not (Test-Path $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT)) {
+                Write-Output "$key FAILED without result (host exit $($p.ExitCode))"
+                $pass[$key] = $false
+                continue
+              }
+              $result = Get-Content $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT -Raw
+              Write-Output "$key RESULT $result"
+              $detail = $result | ConvertFrom-Json
+              $pass[$key] = $detail.ok -eq $true -and $detail.results.Count -eq 1 -and $p.ExitCode -eq 0
+              Write-Output "$key STATUS $($pass[$key]); exit=$($p.ExitCode)"
             }
-            if (-not (Test-Path $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT)) {
-              Write-Output "$name FAILED without result (host exit $($p.ExitCode))"
-              $pass[$name] = $false
-              continue
-            }
-            $result = Get-Content $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT -Raw
-            Write-Output "$name RESULT $result"
-            $detail = $result | ConvertFrom-Json
-            $pass[$name] = $detail.ok -eq $true -and $detail.results.Count -eq 1
           }
-          if (-not $pass['fixture.mp4'] -or -not $pass['fixture.webm']) {
+          if (-not $pass['network-fixture.mp4'] -or -not $pass['network-fixture.webm']) {
             throw 'Windows Media Foundation does not pass the full MP4/WebM baseline on this runner'
           }
