@@ -1,7 +1,7 @@
 name: Historical v0.7.7 native inventory (read-only)
 on:
   push:
-    branches: [codex/inspect-v077-native-details]
+    branches: [codex/check-v077-ffmpeg-version]
 permissions:
   contents: read
 jobs:
@@ -69,6 +69,8 @@ jobs:
                           joined = sorted(set(raw.decode("ascii",errors="replace") for raw in re.findall(rb"[ -~]{5,}", data) if re.search(rb"(?:BlackmagicRaw|REDR3D|REDR3DSDK|nvjpeg2k|cudart)[^ ]{0,70}",raw,re.I) and len(raw)<121))
                           lines.append("VENDOR STRINGS " + f.filename + ": " + " | ".join(joined[:40]))
                       if not re.search(r"(ffmpeg|avcodec|avutil)",n): continue
+                      for v in sorted(set(re.findall(rb"(?:FFmpeg version\s*)?(?:git-20\d\d-\d\d-\d\d-[0-9a-f]{7,40}(?:-avbuild)?|(?:GNU (?:Lesser )?General Public License|LGPL) version [23]\.\d(?: or later)?)",data,re.I))):
+                          lines.append("FFMPEG MARKER " + f.filename + ": " + v.decode("ascii"))
                       for raw in re.findall(rb"[ -~]{8,}", data):
                           if b"--enable-" in raw and b"avbuild" in raw:
                               lines.append("FFMPEG FLAGS " + f.filename + ": " + " ".join(flag for flag in raw.decode("ascii").split() if re.match(r"--(en|dis)able-(gpl|nonfree|version3|libvpl|libxml2|openssl|shared|static)|--arch=|--extra-version=",flag)))
