@@ -88,9 +88,12 @@ case "$RUNNER_OS" in
     macos_release_dir="build/macos/Build/Products/Release"
     macos_zip="DAViewer-v$RELEASE_VERSION-macos-unsigned-preview.zip"
     write_desktop_notices "$macos_release_dir"
-    # Place notices beside the app so the app bundle and its signature are untouched.
-    (cd "$macos_release_dir" && zip -r -y "$macos_zip" DAViewer.app LICENSE-fvp.txt LICENSE-DAViewer.txt)
+    # Keep the FFmpeg notices beside the app without modifying its signature.
+    cp licenses/FFmpeg-LGPL-2.1.txt "$macos_release_dir/LICENSE-FFmpeg-LGPL-2.1.txt"
+    cp licenses/macOS-FFmpeg-NOTICE.txt "$macos_release_dir/macOS-FFmpeg-NOTICE.txt"
+    (cd "$macos_release_dir" && zip -r -y "$macos_zip" DAViewer.app LICENSE-fvp.txt LICENSE-DAViewer.txt LICENSE-FFmpeg-LGPL-2.1.txt macOS-FFmpeg-NOTICE.txt)
     verify_desktop_zip "$macos_release_dir/$macos_zip" "$macos_release_dir"
+    python scripts/verify-macos-ffmpeg-zip.py "$macos_release_dir/$macos_zip"
     cp "$macos_release_dir/$macos_zip" dist/release/
     ;;
   Windows)
