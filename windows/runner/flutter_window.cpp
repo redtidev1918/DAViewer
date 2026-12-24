@@ -10,6 +10,8 @@
 
 namespace {
 constexpr UINT kReadTopLevelActivation = WM_APP + 0x1a5;
+constexpr UINT_PTR kConfirmBackground = 0xda41;
+constexpr UINT kFocusHandoffMs = 90;
 
 // DAViewer's Windows runner has one primary FlutterWindow. The
 // out-of-context callback is delivered on its owning message-pump thread.
@@ -109,6 +111,7 @@ void FlutterWindow::NotifyActivation(bool active) {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (GetHandle()) ::KillTimer(GetHandle(), kConfirmBackground);
   if (foreground_hook_) {
     ::UnhookWinEvent(foreground_hook_);
     foreground_hook_ = nullptr;
@@ -132,9 +135,28 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               LPARAM const lparam) noexcept {
   // Activation belongs to the top-level HWND, not Flutter's currently
   // focused child. WebView2 can take input focus without deactivating the app.
-  if (message == kReadTopLevelActivation) {
+  if (message == WM_TIMER && wparam == kConfirmBackground) {
+    ::KillTimer(hwnd, kConfirmBackground);
     NotifyActivation(IsViewerForeground(hwnd));
     return 0;
+  }
+  if (message == kReadTopLevelActivation) {
+    if (IsViewerForeground(hwnd)) {
+      ::KillTimer(hwnd, kConfirmBackground);
+      NotifyActivation(true);
+    } else if (activation_state_) {
+      // Win32 can briefly report no active window while focus crosses into
+      // or between composition helpers. Confirm genuine focus loss once.
+      if (!::SetTimer(hwnd, kConfirmBackground, kFocusHandoffMs, nullptr)) {
+        NotifyActivation(false);
+      }
+    }
+    return 0;
+  }
+  if ((message == WM_SIZE && wparam == SIZE_MINIMIZED) ||
+      (message == WM_SHOWWINDOW && !wparam)) {
+    ::KillTimer(hwnd, kConfirmBackground);
+    NotifyActivation(false);
   }
   if (message == WM_ACTIVATEAPP || message == WM_ACTIVATE ||
       message == WM_SIZE || message == WM_SHOWWINDOW) {
