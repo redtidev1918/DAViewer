@@ -28,8 +28,9 @@ Uri? desktopArtworkVideoUri(String value) {
 
 /// Build a local document only; the remote URL is a media subresource, not an
 /// executable document or a destination for top-level WebView navigation.
-String desktopArtworkVideoHtml(Uri uri) {
+String desktopArtworkVideoHtml(Uri uri, {String playLabel = 'Play'}) {
   final safeUrl = jsonEncode(uri.toString()).replaceAll('<', r'\u003c');
+  final safePlayLabel = const HtmlEscape().convert(playLabel);
   return '''
 <!doctype html>
 <meta charset="utf-8">
@@ -39,15 +40,22 @@ String desktopArtworkVideoHtml(Uri uri) {
 <style>
 html,body { margin:0; width:100%; height:100%; background:#000; overflow:hidden; }
 video { display:block; width:100%; height:100%; object-fit:contain; }
+#start { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  padding:.6em 1em; border:1px solid #fff; border-radius:.5em;
+  color:#fff; background:#242424; font:inherit; cursor:pointer; }
+#start:focus-visible { outline:2px solid #fff; outline-offset:3px; }
 </style>
 <video controls loop playsinline preload="metadata" aria-label="Video"></video>
+<button id="start" type="button" hidden>$safePlayLabel</button>
 <script>
 (() => {
   const video = document.querySelector('video');
+  const start = document.querySelector('#start');
   let foreground = false;
   let wantsPlayback = true;
   let applyingHostPause = false;
   video.addEventListener('play', () => {
+    start.hidden = true;
     if (foreground) wantsPlayback = true;
     if (!foreground) video.pause();
   });
@@ -58,20 +66,28 @@ video { display:block; width:100%; height:100%; object-fit:contain; }
       wantsPlayback = false;
     }
   });
+  const tryPlay = () => {
+    if (!foreground || !wantsPlayback) return;
+    video.play().then(() => {
+      if (!foreground) video.pause();
+    }).catch(error => {
+      if (error.name === 'NotAllowedError' && foreground && wantsPlayback && video.paused) {
+        start.hidden = false;
+      }
+    });
+  };
+  start.addEventListener('click', tryPlay);
   window.daSetVisible = visible => {
     foreground = visible === true;
     if (!foreground) {
+      start.hidden = true;
       if (!video.paused) {
         applyingHostPause = true;
         video.pause();
       }
       return;
     }
-    if (wantsPlayback) {
-      video.play().then(() => {
-        if (!foreground) video.pause();
-      }).catch(() => {});
-    }
+    tryPlay();
   };
   window.daVideoFailed = () => video.error !== null;
   video.src = $safeUrl;
@@ -271,7 +287,10 @@ final class _DesktopArtworkVideoState
         key: ValueKey<int>(generation),
         webViewEnvironment: _environment,
         initialData: InAppWebViewInitialData(
-          data: desktopArtworkVideoHtml(uri),
+          data: desktopArtworkVideoHtml(
+            uri,
+            playLabel: strings(ref.watch(appLanguageProvider)).videoPlay,
+          ),
           baseUrl: WebUri('about:blank'),
         ),
         initialSettings: InAppWebViewSettings(
