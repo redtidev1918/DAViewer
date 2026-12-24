@@ -1,7 +1,7 @@
 name: Inspect matching libass and dav1d companion libraries
 on:
   push:
-    branches: [codex/verify-windows-libass-version]
+    branches: [codex/compare-libass-win-sections]
 permissions:
   contents: read
 jobs:
@@ -43,6 +43,9 @@ jobs:
                   size, = struct.unpack_from("<H",data,pe+20)
                   opt=pe+24
                   assert struct.unpack_from("<H",data,opt)[0]==0x20b
+                  for i in range(count):
+                      sn,ns,_,ms,pos=struct.unpack_from("<8sIIII",data,opt+size+40*i)
+                      print("LIBASS SECTION",sn.rstrip(bytes(1)).decode(),ns,ms,hashlib.sha256(data[pos:pos+min(ns,ms)]).hexdigest())
                   def off(rva):
                       for i in range(count):
                           _,n,va,s,p=struct.unpack_from("<8sIIII",data,opt+size+40*i)
