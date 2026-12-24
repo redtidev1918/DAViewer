@@ -35,6 +35,7 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::EventChannel<flutter::EncodableValue>> activation_channel_;
   std::unique_ptr<flutter::EventSink<flutter::EncodableValue>> activation_sink_;
   bool activation_state_ = false;
+  bool background_confirmation_pending_ = false;
   HWINEVENTHOOK foreground_hook_ = nullptr;
 };
 
