@@ -174,6 +174,25 @@ jobs:
           _foreign_window = None
           _fixture_window = None
 
+          def primary_fixture_window(pid):
+              from ctypes import wintypes
+              user = ctypes.windll.user32
+              found = []
+              callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+              @callback_type
+              def collect(hwnd, _):
+                  owner = wintypes.DWORD()
+                  title = ctypes.create_unicode_buffer(256)
+                  user.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+                  user.GetWindowTextW(hwnd, title, 256)
+                  if owner.value == pid and title.value == 'DA Viewer':
+                      found.append(hwnd)
+                  return True
+              user.EnumWindows(collect, 0)
+              if len(found) != 1:
+                  raise RuntimeError('Did not identify the one primary DAViewer fixture HWND')
+              return found[0]
+
           def switch_focus(pid, target):
               global _foreign_window, _fixture_window
               from ctypes import wintypes
@@ -184,9 +203,9 @@ jobs:
                   wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID]
               user.CreateWindowExW.restype = wintypes.HWND
               if target == 'other':
-                  _fixture_window = user.GetForegroundWindow()
+                  _fixture_window = primary_fixture_window(pid)
                   owner = wintypes.DWORD()
-                  user.GetWindowThreadProcessId(wintypes.HWND(_fixture_window), ctypes.byref(owner))
+                  user.GetWindowThreadProcessId(wintypes.HWND(user.GetForegroundWindow()), ctypes.byref(owner))
                   if owner.value != pid:
                       raise RuntimeError('Fixture app not foreground before focus-loss test')
                   _foreign_window = user.CreateWindowExW(8, 'STATIC', 'Fixture-only focus control',
@@ -221,8 +240,9 @@ jobs:
               user.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
               if owner.value != pid:
                   raise RuntimeError('Refusing to click a window not owned by fixture process')
+              root_hwnd = primary_fixture_window(pid)
               origin = wintypes.POINT(0, 0)
-              if not user.ClientToScreen(wintypes.HWND(hwnd), ctypes.byref(origin)):
+              if not user.ClientToScreen(wintypes.HWND(root_hwnd), ctypes.byref(origin)):
                   raise RuntimeError('Cannot find client coordinates of fixture app')
               x, y = origin.x + int(point['x']), origin.y + int(point['y'])
               if not user.SetCursorPos(x, y):
