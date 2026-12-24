@@ -51,7 +51,20 @@ jobs:
                            '            _browser = controller;\n'
                            '            widget.debugProbe?.call(controller);\n'
                            '          }')
-          s = s.replace("  window.daVideoFailed =", "  window.daIntentProbe = () => ({foreground,wantsPlayback,applyingHostPause});\n  window.daVideoFailed =")
+          events = '\n'.join([
+              "  const trace = [];",
+              "  const record = (label, details = {}) => {",
+              "    trace.push({label, dt: Math.round(performance.now()), foreground, wantsPlayback, applyingHostPause, paused: video.paused, ...details});",
+              "    if (trace.length > 24) trace.shift();",
+              "  };",
+              "  for (const t of ['pointerdown','pointerup','click','keydown']) {",
+              "    document.addEventListener(t, e => record(t, {target:e.target.id || e.target.localName, trusted:e.isTrusted}), true);",
+              "  }",
+              "  for (const t of ['play','playing','pause','suspend','waiting']) video.addEventListener(t, () => record(t), true);",
+              "  window.daIntentProbe = () => ({foreground,wantsPlayback,applyingHostPause,trace});",
+          ])
+          s = s.replace('  let applyingHostPause = false;', '  let applyingHostPause = false;\n' + events)
+          s = s.replace('    foreground = visible === true;', "    record('hostVisible', {next:visible});\n    foreground = visible === true;")
           sync = "'window.daSetVisible?.($visible)'"
           assert s.count(sync) == 1
           s = s.replace(sync, ''''window.daNativeActivationProbe = {top: ${_windowsActivation?.active.value}, visible: $visible, covered: $_covered}; window.daSetVisible?.($visible)' ''')
