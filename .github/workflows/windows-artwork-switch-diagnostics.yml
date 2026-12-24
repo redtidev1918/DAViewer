@@ -1,4 +1,4 @@
-name: Diagnose Windows artwork switch crash (no upload)
+name: Windows widget renderer differential (no upload)
 on:
   push:
     branches: [codex/windows-daviewer-180-diagnostics]
@@ -114,6 +114,14 @@ jobs:
               info.setdefault('NSAppTransportSecurity', {})['NSAllowsLocalNetworking'] = True
               p.write_bytes(plistlib.dumps(info, sort_keys=False))
           PY
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('windows/runner/main.cpp')
+          s = p.read_text(encoding='utf-8')
+          anchor = 'flutter::DartProject project(L"data");'
+          assert s.count(anchor) == 1
+          p.write_text(s.replace(anchor, anchor + '\n  project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);'), encoding='utf-8')
+          PY
           flutter pub get
           if grep -q '^  fvp:' pubspec.lock; then echo 'Unexpected fvp'; exit 1; fi
       - name: Build the real player widget in a desktop fixture application
@@ -126,67 +134,6 @@ jobs:
             flutter build macos --release --target=tool/desktop_artwork_switch_probe.dart
             command -v ffmpeg >/dev/null || brew install ffmpeg
           fi
-      - name: Enable native crash logging on this ephemeral runner
-        shell: pwsh
-        run: |
-          $dumpDir = Join-Path $env:RUNNER_TEMP 'daviewer-local-dumps'
-          New-Item -ItemType Directory -Path $dumpDir | Out-Null
-          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\daviewer.exe'
-          New-Item -Path $key -Force | Out-Null
-          New-ItemProperty -Path $key -Name DumpFolder -PropertyType ExpandString -Value $dumpDir -Force | Out-Null
-          New-ItemProperty -Path $key -Name DumpType -PropertyType DWord -Value 1 -Force | Out-Null
-          New-ItemProperty -Path $key -Name DumpCount -PropertyType DWord -Value 3 -Force | Out-Null
-          "DAVIEWER_DIAGNOSTIC_START=$([DateTime]::UtcNow.ToString('o'))" >> $env:GITHUB_ENV
-      - name: Exercise the same widget under Windows debugger
-        shell: pwsh
-        run: |
-          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
-          if (-not (Test-Path $kit)) { throw 'Windows Kit x64 debugger missing' }
-          $env:DAVIEWER_TEST_CDB = $kit
-          $env:DAVIEWER_TEST_SYMS = "$PWD\build\windows\x64\runner\Release;$PWD\build\windows\x64\plugins\flutter_inappwebview_windows\Release;srv*$env:RUNNER_TEMP\daviewer-sym-cache*https://msdl.microsoft.com/download/symbols"
-          @'
-          from pathlib import Path
-          p = Path('tool/run-desktop-artwork-switch-probe.py')
-          s = p.read_text(encoding='utf-8')
-          import re
-          def with_debugger(match):
-              indent = match[1]
-              lines = [
-                  "debugger = env['DAVIEWER_TEST_CDB']",
-                  "commands = root / 'debugger.txt'",
-                  """commands.write_text('sxd -c2 ".exr -1; .ecxr; kpn 25; lm m flutter*; lm m daviewer*; qd" av\\ng\\n', encoding='ascii')""",
-                  "args = [debugger, '-G', '-y', env['DAVIEWER_TEST_SYMS'], '-cf', str(commands), str(executable)]",
-                  "child = subprocess.Popen(args, cwd=executable.parent,",
-              ]
-              return '\n'.join(indent + line for line in lines)
-          s, n = re.subn(r'^([ ]+)child = subprocess\.Popen\(\[str\(executable\)\], cwd=executable\.parent,', with_debugger, s, flags=re.M)
-          assert n == 1, n
-          s = s.replace("[-4500:]", "[-16000:]")
-          compile(s, str(p), 'exec')
-          p.write_text(s, encoding='utf-8')
-          '@ | python -
-          if ($LASTEXITCODE -ne 0) { throw 'Could not instrument the ephemeral test harness' }
-          python tool/run-desktop-artwork-switch-probe.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Read application fault and native stack without uploading dumps
-        if: always()
-        shell: pwsh
-        run: |
-          if (-not $env:DAVIEWER_DIAGNOSTIC_START) { return }
-          Start-Sleep -Seconds 8
-          Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000,1001; StartTime=([DateTime]::Parse($env:DAVIEWER_DIAGNOSTIC_START)).ToLocalTime()} -ErrorAction SilentlyContinue |
-            Where-Object { $_.Message -match 'daviewer\.exe' } |
-            Select-Object -First 6 -Property TimeCreated, Id, Message |
-            Format-List
-          $dumpDir = Join-Path $env:RUNNER_TEMP 'daviewer-local-dumps'
-          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
-          $dump = Get-ChildItem $dumpDir -Filter '*.dmp' | Sort-Object LastWriteTime | Select-Object -Last 1
-          if ($null -ne $dump -and (Test-Path $kit)) {
-            $local = Join-Path $PWD 'build/windows/x64/runner/Release'
-            $pluginSymbols = Join-Path $PWD 'build/windows/x64/plugins/flutter_inappwebview_windows/Release'
-            $symbolCache = Join-Path $env:RUNNER_TEMP 'daviewer-symbols'
-            & $kit -z $dump.FullName -y "$local;$pluginSymbols;srv*$symbolCache*https://msdl.microsoft.com/download/symbols" -c '.exr -1; .ecxr; kpn 20; lm m flutter*; lm m daviewer*; q'
-          } else {
-            Write-Output "Debugging Tools installed: $(Test-Path $kit); local dump captured: $($null -ne $dump)"
-          }
-          Remove-Item $dumpDir -Recurse -Force -ErrorAction SilentlyContinue
+      - name: Exercise 24 play and return cycles with network fixtures
+        shell: bash
+        run: python tool/run-desktop-artwork-switch-probe.py
