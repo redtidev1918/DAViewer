@@ -1,0 +1,96 @@
+name: Ship DAViewer desktop preview 0.7.8
+on:
+  push:
+    branches: [codex/desktop-webview-preview-078]
+    paths: ['.github/workflows/ship-desktop-preview-078.yml']
+permissions:
+  contents: read
+concurrency:
+  group: daviewer-desktop-preview-078
+  cancel-in-progress: false
+env:
+  RELEASE_VERSION: '0.7.8-desktop-preview.1'
+  DAVIEWER_SOURCE_SHA: 'ac7d3896463c93245e719bedd43105242f6b9de6'
+jobs:
+  packages:
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [windows-2022, macos-26]
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 'ac7d3896463c93245e719bedd43105242f6b9de6'
+          persist-credentials: false
+      - name: Prepare Windows setup dependency
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+          "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: 3.47.1
+          channel: stable
+      - name: Build and verify package
+        shell: bash
+        env:
+          DRY_RUN: "true"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$DAVIEWER_SOURCE_SHA"
+          bash scripts/build-release
+          case "$RUNNER_OS" in
+            Windows) platform=windows; suffix=windows ;;
+            macOS) platform=macos; suffix=macos-unsigned-preview ;;
+            *) exit 1 ;;
+          esac
+          archive="dist/release/DAViewer-v$RELEASE_VERSION-$suffix.zip"
+          python scripts/desktop-webview-package.py verify "$platform" dist/release "$archive"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-preview-${{ matrix.host }}
+          path: dist/release/DAViewer-v0.7.8-desktop-preview.1-*.zip
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: packages
+    if: github.repository == 'redtidev1918/DAViewer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: desktop-preview-*
+          path: packages
+          merge-multiple: true
+      - name: Publish prerelease with exact source and checksums
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$RELEASE_VERSION"
+          win="DAViewer-$tag-windows.zip"
+          mac="DAViewer-$tag-macos-unsigned-preview.zip"
+          test -s "$win"
+          test -s "$mac"
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 2
+          sha256sum "$win" "$mac" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cat > preview-notes.md <<'EOF'
+          Windows / macOS desktop test build for #180. This preview replaces the old desktop video player with WebView2 (Windows) or WKWebView (macOS). If autoplay is blocked, click Play. The macOS build is unsigned.
+          
+          Automated switching and packaging checks passed. Playback with real artwork and audio, including the original reporter's hardware, is still being verified. Android is not part of this preview. The stable v0.7.7 downloads remain available.
+          
+          Windows / macOS 桌面测试版，针对 #180 更换桌面播放器。若自动播放被拦截，请点播放。macOS 包未签名。已通过自动切换和打包测试，真实作品的有声播放和原报告机器仍待复测。此次不更新 Android，v0.7.7 正式版下载保留。
+          EOF
+          gh release create "$tag" "$win" "$mac" SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$DAVIEWER_SOURCE_SHA" --title "DAViewer $tag" --notes-file preview-notes.md --prerelease --latest=false --draft
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets --jq '.isDraft and .isPrerelease and ((.assets | length) == 3) and (all(.assets[]; .size > 0))' | grep -Fx true
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,url,assets
