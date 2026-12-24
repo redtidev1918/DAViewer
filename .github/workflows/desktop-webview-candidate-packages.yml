@@ -1,0 +1,49 @@
+name: Verify candidate desktop packages (no upload)
+on:
+  push:
+    branches: [codex/desktop-webview-integration]
+    paths:
+      - '.github/workflows/desktop-webview-candidate-packages.yml'
+      - 'lib/**'
+      - 'scripts/**'
+      - 'pubspec.*'
+      - 'windows/**'
+      - 'macos/**'
+permissions:
+  contents: read
+concurrency:
+  group: desktop-webview-package-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [windows-2022, macos-26]
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare Windows setup dependency
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+          "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: 3.47.1
+          channel: stable
+      - name: Build and verify ZIP locally on the runner
+        shell: bash
+        env:
+          DRY_RUN: "true"
+          RELEASE_VERSION: 0.0.0-desktop-candidate
+        run: |
+          bash -n scripts/build-release
+          python -m py_compile scripts/desktop-webview-package.py
+          bash scripts/build-release
+          ls -lh dist/release/*.zip
+          git diff -- pubspec.lock macos/Flutter/GeneratedPluginRegistrant.swift windows/flutter/generated_plugin_registrant.cc windows/flutter/generated_plugins.cmake
