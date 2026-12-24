@@ -34,6 +34,7 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = c67595cf8a0c52650f19c6cca60946577e5b13a2
           grep -F 'project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);' windows/runner/main.cpp
+          mkdir -p tool
           cp _isolated_probe_source/tool/{desktop_artwork_switch_probe.dart,run-desktop-artwork-switch-probe.py} tool/
           python - <<'PY'
           from pathlib import Path
