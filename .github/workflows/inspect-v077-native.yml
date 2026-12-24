@@ -1,7 +1,7 @@
 name: Historical v0.7.7 native inventory (read-only)
 on:
   push:
-    branches: [codex/inspect-v077-native-inventory]
+    branches: [codex/inspect-v077-native-details]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
       - name: Read archive metadata with HTTP ranges only
         run: |
           python3 - <<'PY'
-          import concurrent.futures, hashlib, io, re, zipfile, urllib.request, urllib.parse
+          import concurrent.futures, hashlib, io, re, shutil, subprocess, tempfile, zipfile, urllib.request, urllib.parse
           from collections import OrderedDict
 
           class RemoteZIP:
@@ -55,9 +55,25 @@ jobs:
                       if not re.search(r"(mdk|r3d|braw|dav1d|libass|ffmpeg|avcodec|avutil|fvp)",n) or f.file_size < 500: continue
                       data = z.read(f)
                       lines.append(f"NATIVE SHA256 {f.filename}: {hashlib.sha256(data).hexdigest()}")
+                      if re.search(r"(r3d|braw|nvjp2k)",n):
+                          with tempfile.NamedTemporaryFile() as temp:
+                              temp.write(data)
+                              temp.flush()
+                              if n.endswith(".dll"): cmd = ["objdump","-p",temp.name]
+                              else:
+                                  tool = next((x for x in ["llvm-objdump","llvm-objdump-20","llvm-objdump-19","llvm-objdump-18","llvm-objdump-17","llvm-objdump-16"] if shutil.which(x)), None)
+                                  cmd = [tool,"--macho","--dylibs-used",temp.name] if tool else None
+                              if cmd:
+                                  res = subprocess.run(cmd, text=True, capture_output=True, check=False)
+                                  lines.append("DEPENDENCIES " + f.filename + ": " + " | ".join(line.strip() for line in res.stdout.splitlines() if re.search(r"DLL Name:|\.dylib|\.framework",line)))
+                          joined = sorted(set(raw.decode("ascii",errors="replace") for raw in re.findall(rb"[ -~]{5,}", data) if re.search(rb"(?:BlackmagicRaw|REDR3D|REDR3DSDK|nvjpeg2k|cudart)[^ ]{0,70}",raw,re.I) and len(raw)<121))
+                          lines.append("VENDOR STRINGS " + f.filename + ": " + " | ".join(joined[:40]))
                       if not re.search(r"(ffmpeg|avcodec|avutil)",n): continue
-                      for raw in re.findall(rb"[ -~]{20,}", data):
-                          if b"--enable-" in raw or b"ffmpeg version " in raw: lines.append("EMBEDDED " + raw[:1800].decode("ascii"))
+                      for raw in re.findall(rb"[ -~]{8,}", data):
+                          if b"--enable-" in raw and b"avbuild" in raw:
+                              lines.append("FFMPEG FLAGS " + f.filename + ": " + " ".join(flag for flag in raw.decode("ascii").split() if re.match(r"--(en|dis)able-(gpl|nonfree|version3|libvpl|libxml2|openssl|shared|static)|--arch=|--extra-version=",flag)))
+                          elif re.search(rb"\b(?:N-[0-9]{4,}|n[0-9]+\.[0-9]+(?:\.[0-9]+)?)-[0-9]*-?g[0-9a-f]{7,}(?:-avbuild)?\b",raw,re.I) or (b"avbuild" in raw.lower() and len(raw)<100 and re.search(rb"\d+\.\d+|[0-9a-f]{8}",raw,re.I) and b"/" not in raw):
+                              lines.append("FFMPEG VERSION " + f.filename + ": " + raw[:180].decode("ascii"))
               return "\n".join(lines)
 
           with concurrent.futures.ThreadPoolExecutor(max_workers=4) as work:
