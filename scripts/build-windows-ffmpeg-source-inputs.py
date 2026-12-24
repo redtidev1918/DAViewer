@@ -22,9 +22,10 @@ def exact_input(name, data, sha256):
 
 def fetch(name, item):
     request = urllib.request.Request(item["url"], headers={"User-Agent": "DAViewer-source-evidence"})
+    limit = item["bytes"] if "bytes" in item else item["max_bytes"]
     with urllib.request.urlopen(request, timeout=90) as response:
-        data = response.read(item["bytes"] + 1)
-    if len(data) != item["bytes"]:
+        data = response.read(limit + 1)
+    if len(data) > limit or ("bytes" in item and len(data) != limit):
         raise ValueError(f"Source archive size changed: {name}")
     return exact_input(name, data, item["sha256"])
 

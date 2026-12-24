@@ -26,8 +26,7 @@ by guessing from the shipped filename.
 To close source delivery, reconstruct the patched tree and compare the
 actual patch outcomes (the build log includes skipped/rejected hunks).
 Identify and verify the remaining dependency archive inputs, including
-the original `dep.7z`, the actual AMF release header archive, and any
-remaining linked source needed to rebuild. Check static-link obligations
+the original `dep.7z` and any remaining linked source needed to rebuild. Check static-link obligations
 and the availability of the source/build instructions. Provide the
 completed corresponding source through a durable release location. This
 script deliberately does not fetch mutable "nightly" inputs or upload

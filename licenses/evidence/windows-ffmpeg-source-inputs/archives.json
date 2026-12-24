@@ -28,5 +28,15 @@
     "url": "https://codeload.github.com/FFmpeg/nv-codec-headers/tar.gz/f2053071ea93137255b6dcf42e9b4c9e0965a44e",
     "bytes": 87916,
     "sha256": "84cefa55265740888a269625474eda5bd018955c2302b72cfe7473ddc82f741f"
+  },
+  "AMF-headers": {
+    "url": "https://github.com/GPUOpen-LibrariesAndSDKs/AMF/releases/download/v1.5.3/AMF-headers-v1.5.3.tar.gz",
+    "max_bytes": 100000,
+    "sha256": "0f521ad98041f8001147cded4a660127f18b1c27a801a5cd691bda1fa48381be"
+  },
+  "devpkgs": {
+    "url": "https://codeload.github.com/wang-bin/devpkgs/tar.gz/4dd592477de9bb7ae53007c40d6037fabfc7ce4f",
+    "bytes": 43798,
+    "sha256": "6c2cb73e2b5946a10f683f3ce8faf78d8fda4575766e6b8e024750fa039da49b"
   }
 }
