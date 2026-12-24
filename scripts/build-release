@@ -93,15 +93,18 @@ case "$RUNNER_OS" in
     cp licenses/macOS-FFmpeg-NOTICE.txt "$macos_release_dir/macOS-FFmpeg-NOTICE.txt"
     (cd "$macos_release_dir" && zip -r -y "$macos_zip" DAViewer.app LICENSE-fvp.txt LICENSE-DAViewer.txt LICENSE-FFmpeg-LGPL-2.1.txt macOS-FFmpeg-NOTICE.txt)
     verify_desktop_zip "$macos_release_dir/$macos_zip" "$macos_release_dir"
-    python scripts/verify-macos-ffmpeg-zip.py "$macos_release_dir/$macos_zip"
+    python scripts/verify-desktop-ffmpeg-zip.py macos "$macos_release_dir/$macos_zip"
     cp "$macos_release_dir/$macos_zip" dist/release/
     ;;
   Windows)
     flutter build windows --release --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
     windows_release_dir="build/windows/x64/runner/Release"
     write_desktop_notices "$windows_release_dir"
+    cp licenses/FFmpeg-LGPL-2.1.txt "$windows_release_dir/LICENSE-FFmpeg-LGPL-2.1.txt"
+    cp licenses/Windows-FFmpeg-NOTICE.txt "$windows_release_dir/Windows-FFmpeg-NOTICE.txt"
     windows_zip="dist/release/DAViewer-v$RELEASE_VERSION-windows.zip"
     powershell -Command "Compress-Archive -Path '$windows_release_dir/*' -DestinationPath '$windows_zip'"
     verify_desktop_zip "$windows_zip" "$windows_release_dir" fvp.dll mdk.dll
+    python scripts/verify-desktop-ffmpeg-zip.py windows "$windows_zip"
     ;;
 esac
