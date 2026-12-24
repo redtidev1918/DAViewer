@@ -1,7 +1,7 @@
 name: Inspect matching libass and dav1d companion libraries
 on:
   push:
-    branches: [codex/compare-libass-win-sections]
+    branches: [codex/compare-libass-win-rdata]
 permissions:
   contents: read
 jobs:
@@ -45,7 +45,13 @@ jobs:
                   assert struct.unpack_from("<H",data,opt)[0]==0x20b
                   for i in range(count):
                       sn,ns,_,ms,pos=struct.unpack_from("<8sIIII",data,opt+size+40*i)
-                      print("LIBASS SECTION",sn.rstrip(bytes(1)).decode(),ns,ms,hashlib.sha256(data[pos:pos+min(ns,ms)]).hexdigest())
+                      name=sn.rstrip(bytes(1)).decode()
+                      section=data[pos:pos+min(ns,ms)]
+                      print("LIBASS SECTION",name,ns,ms,hashlib.sha256(section).hexdigest())
+                      if name==".rdata":
+                          for offset in range(0,len(section),1024):
+                              print("RDATA CHUNK",offset,hashlib.sha256(section[offset:offset+1024]).hexdigest())
+
                   def off(rva):
                       for i in range(count):
                           _,n,va,s,p=struct.unpack_from("<8sIIII",data,opt+size+40*i)
