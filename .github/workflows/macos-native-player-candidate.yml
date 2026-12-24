@@ -1,0 +1,108 @@
+name: macOS native player candidate (no publish)
+
+on:
+  push:
+    branches: [codex/macos-system-player-candidate]
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: 3.47.1
+          cache: true
+      - name: Prepare isolated macOS inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v ffmpeg >/dev/null || brew install ffmpeg
+          mkdir -p assets
+          ffmpeg -hide_banner -loglevel error -f lavfi \
+            -i testsrc2=size=320x180:rate=24 -t 4 -an \
+            -c:v libx264 -pix_fmt yuv420p -movflags +faststart \
+            assets/ci-player-probe.mp4
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('pubspec.yaml')
+          s = p.read_text()
+          dep = '  fvp: 0.40.0\n'
+          f = 'flutter:\n  uses-material-design: true\n'
+          assert s.count(dep) == 1 and s.count(f) == 1
+          p.write_text(s.replace(dep, '').replace(f, f+'  assets:\n    - assets/ci-player-probe.mp4\n'))
+          p = Path('lib/main.dart')
+          s = p.read_text()
+          imp = "import 'dart:io';\n"
+          anchor = '  WidgetsFlutterBinding.ensureInitialized();\n'
+          assert s.count(imp) == 1 and s.count(anchor) == 1
+          p.write_text(s.replace(imp, imp+"\nimport '../tool/macos_candidate_playback_probe.dart';\n")
+                        .replace(anchor, anchor+'''
+            if (const bool.fromEnvironment('DAVIEWER_CI_PLAYER_PROBE') &&
+                Platform.environment['DAVIEWER_CI_PLAYER_PROBE'] == '1') {
+              await runMacosCandidatePlaybackProbe();
+              return;
+            }
+          '''))
+          PY
+          flutter pub get
+          if grep -q '^  fvp:' pubspec.lock; then
+            echo 'fvp remains in the resolved dependency graph'; exit 1
+          fi
+          grep -q '^  video_player_avfoundation:' pubspec.lock
+      - name: Build and unpack the actual DAViewer candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter build macos --release --dart-define=DAVIEWER_CI_PLAYER_PROBE=true \
+            --dart-define=DAVIEWER_VERSION=0.7.7 --dart-define="DAVIEWER_REVISION=$GITHUB_SHA"
+          grep -q '^import video_player_avfoundation$' macos/Flutter/GeneratedPluginRegistrant.swift
+          if grep -q '^import fvp$' macos/Flutter/GeneratedPluginRegistrant.swift; then exit 1; fi
+          root="$RUNNER_TEMP/daviewer-macos-ci"
+          mkdir -p "$root/stage" "$root/extracted"
+          ditto build/macos/Build/Products/Release/DAViewer.app "$root/stage/DAViewer.app"
+          cp LICENSE "$root/stage/LICENSE-DAViewer.txt"
+          (cd "$root/stage" && zip -q -r -y "$root/candidate.zip" DAViewer.app LICENSE-DAViewer.txt)
+          ditto -x -k "$root/candidate.zip" "$root/extracted"
+          cmp LICENSE "$root/extracted/LICENSE-DAViewer.txt"
+          codesign --verify --deep --strict "$root/extracted/DAViewer.app"
+          shasum -a 256 "$root/candidate.zip"
+      - name: Verify dependency absence and native playback from unpacked application
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, subprocess
+          from pathlib import Path
+          app = Path(os.environ['RUNNER_TEMP']) / 'daviewer-macos-ci/extracted/DAViewer.app'
+          binary = app / 'Contents/MacOS/DAViewer'
+          assert binary.is_file()
+          prohibited = re.compile(r'(?:^|[/_.-])(?:lib)?(?:fvp|mdk|ffmpeg|ass|dav1d|braw|r3d|nvjpeg2k)(?=$|[/_.-])', re.I)
+          mach_o = {bytes.fromhex(x) for x in ('feedface','cefaedfe','feedfacf','cffaedfe','cafebabe','bebafeca','cafebabf','bfbafeca')}
+          for entry in app.rglob('*'):
+              rel = str(entry.relative_to(app))
+              if prohibited.search(rel):
+                  raise SystemExit('Unexpected bundled library: '+rel)
+              if entry.is_symlink() or not entry.is_file():
+                  continue
+              with entry.open('rb') as content:
+                  magic = content.read(4)
+              if magic not in mach_o:
+                  continue
+              links = subprocess.check_output(['otool', '-L', str(entry)], text=True)
+              for link in links.splitlines():
+                  if link[:1].isspace() and prohibited.search(link.strip()):
+                      raise SystemExit('Unexpected native dependency: '+link)
+          env = dict(os.environ, DAVIEWER_CI_PLAYER_PROBE='1')
+          run = subprocess.run([str(binary)], env=env, capture_output=True, text=True, timeout=55)
+          print(run.stdout)
+          print(run.stderr)
+          if run.returncode or 'DAVIEWER_MACOS_NATIVE_PLAYBACK=PASS' not in run.stdout:
+              raise SystemExit('Packaged application did not pass playback and seek')
+          PY
