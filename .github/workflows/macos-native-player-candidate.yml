@@ -1,8 +1,8 @@
-name: macOS native player candidate (no publish)
+name: macOS WebView player candidate (no publish)
 
 on:
   push:
-    branches: [codex/macos-system-player-candidate]
+    branches: [codex/macos-webview-player-candidate]
 
 permissions:
   contents: read
@@ -25,7 +25,7 @@ jobs:
           set -euo pipefail
           command -v ffmpeg >/dev/null || brew install ffmpeg
           mkdir -p assets
-          cp tool/macos_candidate_playback_probe.dart lib/_ci_macos_candidate_playback_probe.dart
+          cp tool/macos_candidate_webview_probe.dart lib/_ci_macos_candidate_playback_probe.dart
           ffmpeg -hide_banner -loglevel error -f lavfi \
             -i testsrc2=size=320x180:rate=24 -t 4 -an \
             -c:v libx264 -pix_fmt yuv420p -movflags +faststart \
@@ -41,17 +41,6 @@ jobs:
           ats = plist.setdefault('NSAppTransportSecurity', {})
           ats['NSAllowsLocalNetworking'] = True  # synthetic localhost fixture only
           info.write_bytes(plistlib.dumps(plist, sort_keys=False))
-          probe = Path('lib/_ci_macos_candidate_playback_probe.dart')
-          psrc = probe.read_text()
-          old = "  final player = VideoPlayerController.asset('assets/ci-player-probe.mp4');"
-          assert psrc.count(old) == 1
-          probe.write_text(psrc.replace(old, """  final url = Platform.environment['DAVIEWER_CI_PLAYER_URL'];
-            final player = url == null
-                ? VideoPlayerController.asset('assets/ci-player-probe.mp4')
-                : VideoPlayerController.networkUrl(
-                    Uri.parse(url),
-                    videoPlayerOptions: VideoPlayerOptions(allowBackgroundPlayback: true),
-                  );"""))
           p = Path('pubspec.yaml')
           s = p.read_text()
           dep = '  fvp: 0.40.0\n'
@@ -126,6 +115,44 @@ jobs:
               '/probe.mp4': ('video/mp4', Path('assets/ci-player-probe.mp4').read_bytes()),
               '/probe.webm': ('video/webm', Path('assets/ci-player-probe.webm').read_bytes()),
           }
+          documents = {
+              '/player.mp4.html': '/probe.mp4',
+              '/player.webm.html': '/probe.webm',
+          }
+          def page(media):
+              return ("""<!doctype html><meta charset="utf-8">
+          <video id="fixture" width="320" height="180" muted playsinline controls
+              src="MEDIA_PATH"></video><script>
+          const v = document.getElementById('fixture');
+          let started = false, reached = 0, seeking = false;
+          v.muted = true;
+          const fail = what => { window.__fixtureResult = {
+              pass: false, what, mediaError: v.error && v.error.code,
+              width: v.videoWidth, time: v.currentTime,
+          }; };
+          v.addEventListener('error', () => fail('media-error'));
+          v.addEventListener('canplay', () => {
+              if (started) return;
+              started = true;
+              v.play().catch(e => fail(e.name));
+          });
+          v.addEventListener('timeupdate', () => {
+              if (seeking || v.currentTime < 0.30 || !v.videoWidth || !v.videoHeight) return;
+              reached = v.currentTime;
+              seeking = true;
+              v.pause();
+              v.currentTime = 2.1;
+          });
+          v.addEventListener('seeked', () => {
+              if (!seeking) return;
+              if (Math.abs(v.currentTime - 2.1) > 0.4) return fail('seek');
+              window.__fixtureResult = {
+                  pass: true, width: v.videoWidth, height: v.videoHeight,
+                  progress: reached, seek: v.currentTime,
+              };
+          });
+          setTimeout(() => { if (!window.__fixtureResult) fail('timeout'); }, 16000);
+          </script>""").replace("MEDIA_PATH",media).encode()
           requests = []
           class MediaHandler(BaseHTTPRequestHandler):
               def do_HEAD(self):
@@ -133,6 +160,15 @@ jobs:
               def do_GET(self):
                   self.send_media(True)
               def send_media(self, payload):
+                  if self.path in documents:
+                      data = page(documents[self.path])
+                      self.send_response(200)
+                      self.send_header('Content-Type', 'text/html; charset=utf-8')
+                      self.send_header('Content-Length', str(len(data)))
+                      self.end_headers()
+                      if payload:
+                          self.wfile.write(data)
+                      return
                   if self.path not in fixtures:
                       self.send_error(404)
                       return
@@ -168,21 +204,20 @@ jobs:
               print(label)
               print(run.stdout)
               print(run.stderr)
-              if run.returncode or 'DAVIEWER_MACOS_NATIVE_PLAYBACK=PASS' not in run.stdout:
+              if run.returncode or 'DAVIEWER_MACOS_WEBVIEW_PLAYBACK=PASS' not in run.stdout:
                   raise SystemExit(f'{label}: unpacked application did not pass playback and seek')
-          probe('embedded MP4', env)
           with ThreadingHTTPServer(('127.0.0.1',0), MediaHandler) as server:
               thread = Thread(target=server.serve_forever, daemon=True)
               thread.start()
               try:
                   probe('loopback network MP4', dict(env, DAVIEWER_CI_PLAYER_URL=
-                        f'http://localhost:{server.server_port}/probe.mp4'))
+                        f'http://localhost:{server.server_port}/player.mp4.html'))
                   probe('loopback network VP9 WebM', dict(env, DAVIEWER_CI_PLAYER_URL=
-                        f'http://localhost:{server.server_port}/probe.webm'))
+                        f'http://localhost:{server.server_port}/player.webm.html'))
               finally:
                   server.shutdown()
                   thread.join(timeout=5)
           if {entry[0] for entry in requests} != set(fixtures):
               raise SystemExit('Expected traffic for both loopback formats')
-          print(f'DAVIEWER_MACOS_NETWORK_PLAYBACK=PASS ({len(requests)} requests)')
+          print(f'DAVIEWER_MACOS_WEBVIEW_NETWORK_PLAYBACK=PASS ({len(requests)} requests)')
           PY
