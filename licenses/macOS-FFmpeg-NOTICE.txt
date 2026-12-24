@@ -1,0 +1,11 @@
+This macOS package contains FFmpeg, licensed under the GNU Lesser General
+Public License version 2.1 or later. See LICENSE-FFmpeg-LGPL-2.1.txt.
+
+FFmpeg build: git-2026-10-25-464fc8c-avbuild
+FFmpeg upstream revision: https://github.com/FFmpeg/FFmpeg/tree/464fc8c2ed53648b9ede81555921e3995d32bbe5
+Downstream build project: https://github.com/wang-bin/avbuild
+
+FFmpeg is shipped as a shared library from MDK SDK 0.40.1.
+The upstream revision above alone does not provide the corresponding
+source and build materials for the distributed binary. This notice
+only covers FFmpeg, not MDK or its other components.
