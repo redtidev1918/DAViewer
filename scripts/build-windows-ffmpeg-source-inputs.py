@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 INPUTS = ROOT / "licenses" / "evidence" / "windows-ffmpeg-source-inputs"
 INPUT_RECORD = {
     "avbuild-config-x64.txt": "48cd41030efec43874d9a04def3a0cb906ed808f9be684b28f0a966ab96558e2",
-    "FFmpeg-LGPL-2.1.txt": "37828f96b745455c387a19946bc005b5e0b7c4cef782bbd67e9de5130d7d0bdc",
+    "FFmpeg-LGPL-2.1.txt": "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30",
 }
 
 
