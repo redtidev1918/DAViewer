@@ -27,7 +27,7 @@ jobs:
       - name: Enable the probe only in the temporary checkout
         shell: bash
         run: |
-          git fetch --depth=1 origin dc16f976e771fa01910d221dfbc099fc3802030f
+          git fetch --depth=1 origin ac7d3896463c93245e719bedd43105242f6b9de6
           git read-tree --reset -u FETCH_HEAD
           git checkout HEAD -- tool/desktop_artwork_switch_probe.dart tool/run-desktop-artwork-switch-probe.py
           python - <<'PY'
