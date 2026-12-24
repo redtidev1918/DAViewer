@@ -53,6 +53,26 @@ FreeType attribution, and the HarfBuzz top-level COPYING. HarfBuzz's own
 notice directs readers to any applicable subdirectory terms; the top-level
 notice is not proof concerning every enabled feature or embedded work.
 
+## Generated Unicode data and relink preparation
+
+The original x64 producer uses Visual Studio 2026 MSVC `14.52.37025`,
+Windows SDK `10.0.26100.0`, NASM `2.16.01` and Ninja. Its CMake command is:
+
+```text
+cmake -DMIN_SIZE=1 -DWITH_LTO_STATIC=1 -DCMAKE_VERBOSE_MAKEFILE=1 -DUSE_ARC=0 -GNinja -DBUILD_WOLFSSL=0 -DBUILD_VALD=1 -DBUILD_LIBASS=1 -DBUILD_DAV1D=1 -DFRIBIDI_GENTAB=1 -DCMAKE_SYSTEM_PROCESSOR=x64 -DCMAKE_SYSTEM_VERSION=6.0 -Bbuild/x64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=install/x64 .
+cmake --build build/x64
+cmake --install build/x64
+```
+
+The pinned [FriBidi CMake generator](https://github.com/wang-bin/devpkgs/blob/4dd592477de9bb7ae53007c40d6037fabfc7ce4f/projects/fribidi/fribidi-gen.cmake)
+reads data from the matched FriBidi tree. Its
+[Unicode data README](https://github.com/fribidi/fribidi/blob/b93119f5fdc7ea47672cc304c1455ffa6dfe7536/gen.tab/unidata/ReadMe.txt)
+identifies Unicode Character Database 18.0.0 and refers to Unicode's own
+[terms](https://www.unicode.org/terms_of_use.html); the
+[Unicode License V3](https://www.unicode.org/license.txt) needs its own
+attribution check for the generated tables. This draft does not package
+that notice yet.
+
 ## Release remains blocked on corresponding source and relinking
 
 The production producer links FriBidi statically into libass. The notice
