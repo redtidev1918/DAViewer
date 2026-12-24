@@ -1,0 +1,71 @@
+name: Verify exact Windows integration widget (no upload)
+on:
+  push:
+    branches: [codex/windows-daviewer-180-diagnostics]
+    paths:
+      - '.github/workflows/windows-exact-integration-widget.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: c67595cf8a0c52650f19c6cca60946577e5b13a2
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 1c44cfecee4d9c289b63acc91662533983316aca
+          path: _isolated_probe_source
+          persist-credentials: false
+      - name: Prepare Windows unzip dependency
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+          "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: 3.47.1
+          cache: true
+      - name: Wire a passive controller tap to read actual media states
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = c67595cf8a0c52650f19c6cca60946577e5b13a2
+          grep -F 'project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);' windows/runner/main.cpp
+          cp _isolated_probe_source/tool/{desktop_artwork_switch_probe.dart,run-desktop-artwork-switch-probe.py} tool/
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('lib/features/artwork/desktop_artwork_video.dart')
+          s = p.read_text(encoding='utf-8')
+          a = 'super.key, required this.url, this.aspectRatio}'
+          b = '  final double? aspectRatio;'
+          c = '          if (mounted && generation == _generation) _browser = controller;'
+          assert all(s.count(anchor) == 1 for anchor in (a, b, c))
+          s = s.replace(a, 'super.key, required this.url, this.aspectRatio, this.debugProbe}')
+          s = s.replace(b, b + '\n  final ValueChanged<InAppWebViewController>? debugProbe;')
+          s = s.replace(c, '          if (mounted && generation == _generation) {\n'
+                           '            _browser = controller;\n'
+                           '            widget.debugProbe?.call(controller);\n'
+                           '          }')
+          p.write_text(s, encoding='utf-8')
+          p = Path('tool/run-desktop-artwork-switch-probe.py')
+          s = p.read_text(encoding='utf-8').replace(
+              "TemporaryDirectory(prefix='daviewer-switch-')",
+              "TemporaryDirectory(prefix='daviewer-switch-', ignore_cleanup_errors=True)")
+          s = s.replace('print(json.dumps(result))', "print(json.dumps({'result': result, 'early_app_exit_code': child.poll()}), flush=True)")
+          compile(s, str(p), 'exec')
+          p.write_text(s, encoding='utf-8')
+          PY
+          git diff -- lib/features/artwork/desktop_artwork_video.dart windows/runner/main.cpp
+          flutter pub get
+          if grep -q '^  fvp:' pubspec.lock; then echo 'Unexpected fvp'; exit 1; fi
+      - name: Compile production widget into the isolated test app
+        shell: bash
+        run: |
+          flutter build windows --release --target=tool/desktop_artwork_switch_probe.dart
+          command -v ffmpeg >/dev/null || choco install ffmpeg -y --no-progress
+      - name: Check 24 real route cycles with silent loopback fixtures
+        shell: bash
+        run: python tool/run-desktop-artwork-switch-probe.py
