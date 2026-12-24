@@ -1,0 +1,41 @@
+name: Verify macOS license ZIP (no upload)
+on:
+  push:
+    branches: [codex/verify-macos-ffmpeg-lgpl]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: 3.47.1
+          channel: stable
+      - name: Build with production macOS packaging and verify archive entries
+        env:
+          DRY_RUN: 'true'
+          RELEASE_VERSION: 0.7.7
+        run: |
+          bash -n scripts/build-release
+          python -m py_compile scripts/verify-macos-ffmpeg-zip.py
+          bash scripts/build-release
+          python - <<'PY'
+          import hashlib
+          import zipfile
+          from pathlib import Path
+          path = next(Path('dist/release').glob('*-macos-unsigned-preview.zip'))
+          with zipfile.ZipFile(path) as archive:
+              assert 'DAViewer.app/Contents/MacOS/DAViewer' in archive.namelist()
+              assert archive.read('LICENSE-DAViewer.txt') == Path('LICENSE').read_bytes()
+              assert hashlib.sha256(archive.read('LICENSE-fvp.txt')).hexdigest() == '79f6f1ed0d1ca6e9e8c1b37434267e37433d7b3264ef5586647e1ac517621e7e'
+              print('Verified production ZIP layout and exact desktop notices.')
+              for entry in archive.infolist():
+                  if entry.file_size and ('/Frameworks/' in entry.filename) and ('mdk' in entry.filename.lower() or 'fvp' in entry.filename.lower()):
+                      print(entry.filename, hashlib.sha256(archive.read(entry)).hexdigest())
+          PY
