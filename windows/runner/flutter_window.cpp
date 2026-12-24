@@ -113,9 +113,7 @@ void FlutterWindow::OnDestroy() {
     ::UnhookWinEvent(foreground_hook_);
     foreground_hook_ = nullptr;
   }
-  if (foreground_observer_window == GetHandle()) {
-    foreground_observer_window = nullptr;
-  }
+  foreground_observer_window = nullptr;
   if (activation_channel_) {
     activation_channel_->SetStreamHandler(nullptr);
     activation_channel_.reset();
