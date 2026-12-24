@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -106,6 +107,19 @@ final class DesktopArtworkVideo extends ConsumerStatefulWidget {
   ConsumerState<DesktopArtworkVideo> createState() => _DesktopArtworkVideoState();
 }
 
+// All Windows video widgets share one event channel and its last value.
+final class _WindowsActivation {
+  _WindowsActivation._() {
+    const EventChannel('daviewer/windows_activation')
+        .receiveBroadcastStream()
+        .listen((event) => active.value = event == true,
+                onError: (Object error) => active.value = false);
+  }
+
+  static final instance = _WindowsActivation._();
+  final active = ValueNotifier(false);
+}
+
 final class _DesktopArtworkVideoState
     extends ConsumerState<DesktopArtworkVideo>
     with WidgetsBindingObserver, RouteAware {
@@ -118,15 +132,32 @@ final class _DesktopArtworkVideoState
   bool _ready = false;
   bool _failed = false;
   bool _covered = false;
-  bool _active = true;
+  AppLifecycleState? _lifecycle;
+  _WindowsActivation? _windowsActivation;
+
+  bool get _active {
+    final windows = _windowsActivation;
+    if (windows == null) {
+      return _lifecycle == null || _lifecycle == AppLifecycleState.resumed;
+    }
+    // Flutter reports inactive when its embedded native WebView takes focus.
+    // The Windows HWND event stream decides whether the whole app deactivated.
+    final hardBackground = _lifecycle == AppLifecycleState.hidden ||
+        _lifecycle == AppLifecycleState.paused ||
+        _lifecycle == AppLifecycleState.detached;
+    return !hardBackground && windows.active.value;
+  }
   bool _checking = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    final life = WidgetsBinding.instance.lifecycleState;
-    _active = life == null || life == AppLifecycleState.resumed;
+    _lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      _windowsActivation = _WindowsActivation.instance;
+      _windowsActivation!.active.addListener(_onWindowActivation);
+    }
     _restart();
   }
 
@@ -230,9 +261,11 @@ final class _DesktopArtworkVideoState
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _active = state == AppLifecycleState.resumed;
+    _lifecycle = state;
     _sync();
   }
+
+  void _onWindowActivation() => _sync();
 
   @override
   void didPushNext() {
@@ -252,6 +285,7 @@ final class _DesktopArtworkVideoState
     _generation++;
     _errorWatch?.cancel();
     routeObserver.unsubscribe(this);
+    _windowsActivation?.active.removeListener(_onWindowActivation);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
