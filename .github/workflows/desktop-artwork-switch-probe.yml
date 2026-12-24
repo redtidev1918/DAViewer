@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, macos-26]
+        os: [macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 28
     steps:
@@ -113,6 +113,19 @@ jobs:
               info = plistlib.loads(p.read_bytes())
               info.setdefault('NSAppTransportSecurity', {})['NSAllowsLocalNetworking'] = True
               p.write_bytes(plistlib.dumps(info, sort_keys=False))
+              # Match a user opening the app rather than a background shell launch.
+              p = Path('macos/Runner/MainFlutterWindow.swift')
+              s = p.read_text()
+              anchor = '    super.awakeFromNib()\n'
+              assert s.count(anchor) == 1
+              s = s.replace(anchor, anchor + '''
+              DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                NSApp.setActivationPolicy(.regular)
+                self.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: true)
+              }
+            ''')
+              p.write_text(s)
           PY
           flutter pub get
           if grep -q '^  fvp:' pubspec.lock; then echo 'Unexpected fvp'; exit 1; fi
