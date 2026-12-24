@@ -1,16 +1,26 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show AppExitType;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show ServicesBinding;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final output = File(Platform.environment['DAVIEWER_PLAYBACK_PROBE_OUTPUT']!);
   final fixtures = Directory(Platform.environment['DAVIEWER_PLAYBACK_PROBE_FIXTURES']!);
+  Future<void> report(Map<String, Object?> result) async {
+    final temp = File('${output.path}.tmp');
+    await temp.writeAsString(jsonEncode(result), flush: true);
+    await temp.rename(output.path);
+  }
+  final fixture = Platform.environment['DAVIEWER_PLAYBACK_PROBE_ONLY']!;
+  if (fixture == 'plain') {
+    runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('Plain close control')))));
+    await WidgetsBinding.instance.endOfFrame;
+    await report({'ok': true, 'control': 'plain'});
+    return;
+  }
   HttpServer? server;
   try {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -62,14 +72,24 @@ Future<void> main() async {
     });
     try {
       final ready = Completer<InAppWebViewController>();
-      runApp(MaterialApp(home: Scaffold(body: InAppWebView(
-        initialUrlRequest: URLRequest(url: WebUri('http://127.0.0.1:${server.port}/')),
-        onLoadStop: (controller, _) {
-          if (!ready.isCompleted) ready.complete(controller);
-        },
+      final blank = Completer<void>();
+      final attached = ValueNotifier<bool>(true);
+      runApp(MaterialApp(home: Scaffold(body: ValueListenableBuilder<bool>(
+        valueListenable: attached,
+        builder: (_, isAttached, _) => !isAttached
+          ? const Center(child: Text('WebView2 detached'))
+          : InAppWebView(
+              initialUrlRequest: URLRequest(url: WebUri('http://127.0.0.1:${server!.port}/')),
+              onLoadStop: (controller, url) {
+                if (url?.toString() == 'about:blank') {
+                  if (!blank.isCompleted) blank.complete();
+                } else if (!ready.isCompleted) {
+                  ready.complete(controller);
+                }
+              },
+            ),
       ))));
       final controller = await ready.future.timeout(const Duration(seconds: 30));
-      final fixture = Platform.environment['DAVIEWER_PLAYBACK_PROBE_ONLY']!;
       final response = await controller.callAsyncJavaScript(
         arguments: {'fixture': fixture},
         functionBody: r'''
@@ -117,15 +137,19 @@ return {fixture, width, height, duration_ms: Math.round(duration*1000),
       if (response == null || response.error != null || response.value == null) {
         throw StateError('WebView2 probe failed: ${response?.error}');
       }
-      await output.writeAsString(jsonEncode({'ok': true, 'results': [response.value]}));
+      await controller.evaluateJavascript(source: r'''const video = document.querySelector('video'); if (video) { video.pause(); video.removeAttribute('src'); video.load(); }''');
+      await controller.loadUrl(urlRequest: URLRequest(url: WebUri('about:blank')));
+      await blank.future.timeout(const Duration(seconds: 10));
+      attached.value = false;
+      await WidgetsBinding.instance.endOfFrame;
+      await Future<void>.delayed(const Duration(milliseconds: 750));
+      await report({'ok': true, 'results': [response.value], 'webview_detached': true});
     } finally {
       await listener.cancel();
       await server.close(force: true);
     }
-    await ServicesBinding.instance.exitApplication(AppExitType.required);
   } catch (error, trace) {
     await server?.close(force: true);
-    await output.writeAsString(jsonEncode({'ok': false, 'error': '$error', 'trace': '$trace'}));
-    await ServicesBinding.instance.exitApplication(AppExitType.required, 1);
+    await report({'ok': false, 'error': '$error', 'trace': '$trace'});
   }
 }
