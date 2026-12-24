@@ -1,0 +1,65 @@
+name: Historical v0.7.7 native inventory (read-only)
+on:
+  push:
+    branches: [codex/inspect-v077-native-inventory]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read archive metadata with HTTP ranges only
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, hashlib, io, re, zipfile, urllib.request, urllib.parse
+          from collections import OrderedDict
+
+          class RemoteZIP:
+              def __init__(self, url):
+                  self.url = url
+                  self.cache = OrderedDict()
+                  self.pos = 0
+                  request = urllib.request.Request(url, headers={"Range":"bytes=0-0", "Accept-Encoding":"identity"})
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      assert response.status == 206, (response.status, "Range required")
+                      self.size = int(response.headers["Content-Range"].rsplit("/",1)[1])
+                      self.url = response.geturl()
+              def seekable(self): return True
+              def tell(self): return self.pos
+              def seek(self, n, w=0):
+                  self.pos = n if w == 0 else (self.pos if w == 1 else self.size) + n
+                  return self.pos
+              def read(self, n=-1):
+                  if self.pos < 0: raise OSError("negative seek")
+                  end = self.size if n < 0 else min(self.pos + n, self.size)
+                  if end <= self.pos: return b""
+                  request = urllib.request.Request(self.url, headers={"Range":f"bytes={self.pos}-{end-1}","Accept-Encoding":"identity"})
+                  with urllib.request.urlopen(request, timeout=45) as response:
+                      assert response.status == 206, (response.status, "Range required")
+                      assert response.headers["Content-Range"] == f"bytes {self.pos}-{end-1}/{self.size}", response.headers
+                      data = response.read()
+                  assert len(data) == end-self.pos
+                  self.pos = end
+                  return data
+
+          root = "https://github.com/redtidev1918/DAViewer/releases/download/v0.7.7/DAViewer-v0.7.7-"
+          suffixes = ["arm64-v8a.apk", "armeabi-v7a.apk", "macos-unsigned-preview.zip", "windows.zip"]
+          def inspect(suffix):
+              lines = [suffix]
+              with zipfile.ZipFile(RemoteZIP(root+suffix)) as z:
+                  for f in z.infolist():
+                      n = f.filename.lower()
+                      if ("license" in n or "notices" in n) and f.file_size: lines.append(f"NOTICE {f.filename}: {f.file_size} bytes")
+                      if not (n.endswith((".so",".dll",".dylib")) or re.search(r"framework/versions/[^/]+/(?:mdk|fvp)$",n)): continue
+                      lines.append(f"NATIVE {f.filename}: {f.file_size} bytes")
+                      if not re.search(r"(mdk|r3d|braw|dav1d|libass|ffmpeg|avcodec|avutil|fvp)",n) or f.file_size < 500: continue
+                      data = z.read(f)
+                      lines.append(f"NATIVE SHA256 {f.filename}: {hashlib.sha256(data).hexdigest()}")
+                      if not re.search(r"(ffmpeg|avcodec|avutil)",n): continue
+                      for raw in re.findall(rb"[ -~]{20,}", data):
+                          if b"--enable-" in raw or b"ffmpeg version " in raw: lines.append("EMBEDDED " + raw[:1800].decode("ascii"))
+              return "\n".join(lines)
+
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as work:
+              for value in work.map(inspect,suffixes): print(value,flush=True)
+          PY
