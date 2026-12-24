@@ -103,7 +103,9 @@ video { display:block; width:100%; height:100%; object-fit:contain; }
     tryPlay(true);
   });
   window.daSetVisible = visible => {
-    foreground = visible === true;
+    const next = visible === true;
+    if ($preserveWindowsFocusIntent && foreground === next) return;
+    foreground = next;
     if (!foreground) {
       start.hidden = true;
       if (!video.paused) {
