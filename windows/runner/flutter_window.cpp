@@ -8,6 +8,8 @@
 #include "flutter/generated_plugin_registrant.h"
 
 namespace {
+constexpr UINT kReadTopLevelActivation = WM_APP + 0x1a5;
+
 bool SharesTopLevelOwner(HWND window, HWND other) {
   return window && other &&
          ::GetAncestor(window, GA_ROOTOWNER) == ::GetAncestor(other, GA_ROOTOWNER);
@@ -96,13 +98,16 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               LPARAM const lparam) noexcept {
   // Activation belongs to the top-level HWND, not Flutter's currently
   // focused child. WebView2 can take input focus without deactivating the app.
-  if (message == WM_ACTIVATE) {
-    NotifyActivation(!HIWORD(wparam) &&
-                     (LOWORD(wparam) != WA_INACTIVE ||
-                      SharesTopLevelOwner(hwnd, reinterpret_cast<HWND>(lparam))));
-  } else if (message == WM_SIZE) {
-    NotifyActivation(wparam != SIZE_MINIMIZED &&
+  if (message == kReadTopLevelActivation) {
+    NotifyActivation(!::IsIconic(hwnd) &&
                      SharesTopLevelOwner(hwnd, ::GetForegroundWindow()));
+    return 0;
+  }
+  if (message == WM_ACTIVATEAPP || message == WM_ACTIVATE ||
+      message == WM_SIZE || message == WM_SHOWWINDOW) {
+    // The synchronous activation parameters can describe an intermediate
+    // helper HWND. Sample the real foreground owner after dispatch settles.
+    ::PostMessage(hwnd, kReadTopLevelActivation, 0, 0);
   }
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
