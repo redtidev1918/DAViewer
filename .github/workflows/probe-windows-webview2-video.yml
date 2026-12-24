@@ -1,0 +1,80 @@
+name: Probe Windows WebView2 playback (no upload)
+on:
+  push:
+    branches: [codex/windows-webview2-playback-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare Windows setup dependency
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+          "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: 3.47.1
+          channel: stable
+      - name: Remove fvp from only the temporary Windows checkout
+        shell: pwsh
+        run: |
+          $path = 'pubspec.yaml'
+          $raw = Get-Content -Raw $path
+          if (-not $raw.Contains('  fvp: 0.40.0')) { throw 'The expected locked fvp pin changed' }
+          ([regex]::Replace($raw, '(?m)^  fvp: 0\.40\.0\r?\n', '')) | Set-Content -NoNewline -Encoding utf8 $path
+          flutter pub get
+          if ($LASTEXITCODE -ne 0) { throw 'The existing WebView2 deps do not resolve with the current Flutter/Dart dependencies' }
+          if ((Get-Content pubspec.lock -Raw) -match '(?m)^  fvp:') { throw 'fvp is still in the Windows WebView2 test dependency graph' }
+      - name: Build isolated fixture app with existing WebView2 plugin
+        shell: bash
+        run: flutter build windows --release --target=tool/windows_webview2_playback_probe.dart
+      - name: Check native bundle and report format-by-format playback
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $native = (Resolve-Path 'build/windows/x64/runner/Release').Path
+          $player = Get-ChildItem $native -Recurse -File | Where-Object Name -match 'flutter_inappwebview_windows_plugin'
+          if ($null -eq $player) { throw 'Existing Windows WebView2 plugin DLL is missing' }
+          $blocked = Get-ChildItem $native -Recurse -File | Where-Object Name -match '^(fvp|mdk|(?:lib)?ffmpeg|libass|libdav1d|avcodec|avformat|avutil|swscale|swresample)'
+          if ($blocked) { throw "Unexpected prior player DLLs: $($blocked.Name -join ', ')" }
+          Write-Output "WebView2 plugin: $($player.Name)"
+          Get-ChildItem $native -Recurse -File | Where-Object Extension -eq '.dll' | ForEach-Object { Write-Output "PACKAGED DLL $($_.Name)" }
+          $fixture = Join-Path $env:RUNNER_TEMP 'playback-fixtures'
+          New-Item -ItemType Directory -Path $fixture | Out-Null
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
+          ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=160x90:rate=24' -t 3 -an -c:v libx264 -pix_fmt yuv420p (Join-Path $fixture 'fixture.mp4')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create H.264 fixture' }
+          ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=160x90:rate=24' -t 3 -an -c:v libvpx-vp9 -pix_fmt yuv420p (Join-Path $fixture 'fixture.webm')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create VP9 fixture' }
+          $env:DAVIEWER_PLAYBACK_PROBE_FIXTURES = $fixture
+          $pass = @{}
+          foreach ($name in @('fixture.mp4','fixture.webm')) {
+            $env:DAVIEWER_PLAYBACK_PROBE_ONLY = $name
+            $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT = Join-Path $env:RUNNER_TEMP ("mf-" + $name + ".json")
+            $p = Start-Process (Join-Path $native 'daviewer.exe') -WorkingDirectory $native -PassThru
+            if (-not $p.WaitForExit(80000)) {
+              Stop-Process -Id $p.Id -Force
+              Write-Output "$name FAILED (process timed out)"
+              $pass[$name] = $false
+              continue
+            }
+            if (-not (Test-Path $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT)) {
+              Write-Output "$name FAILED without result (host exit $($p.ExitCode))"
+              $pass[$name] = $false
+              continue
+            }
+            $result = Get-Content $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT -Raw
+            Write-Output "$name RESULT $result"
+            $detail = $result | ConvertFrom-Json
+            $pass[$name] = $detail.ok -eq $true -and $detail.results.Count -eq 1 -and $p.ExitCode -eq 0
+            Write-Output "$name STATUS $($pass[$name]); exit=$($p.ExitCode)"
+          }
+          if (-not $pass['fixture.mp4'] -or -not $pass['fixture.webm']) {
+            throw 'Windows WebView2 does not pass the full MP4/WebM baseline on this runner'
+          }
