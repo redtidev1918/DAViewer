@@ -1,0 +1,19 @@
+name: Inspect the avbuild dependency archive (read-only)
+on:
+  push:
+    branches: [codex/inspect-avbuild-dep-archive]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read official dependency archive metadata and selected build entries
+        shell: bash
+        run: |
+          curl --fail --location --retry 1 --max-time 40 --max-filesize 16026046 --silent --show-error -D "$RUNNER_TEMP/dep.headers" -o "$RUNNER_TEMP/dep.7z" https://sourceforge.net/projects/avbuild/files/dep/dep.7z/download
+          test "$(wc -c < "$RUNNER_TEMP/dep.7z")" -eq 16026046
+          sha256sum "$RUNNER_TEMP/dep.7z"
+          grep -i 'last-modified:' "$RUNNER_TEMP/dep.headers" || true
+          7z l -slt "$RUNNER_TEMP/dep.7z" | grep -Ei '^Path = (dep|dep-av)/.*(vpl|mfx|zlib|curl|libxml|harfbuzz|fribidi|libass|shaderc|pkgconfig|copyright|license|copying)' | head -120
