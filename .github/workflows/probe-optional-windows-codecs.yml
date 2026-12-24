@@ -60,16 +60,23 @@ jobs:
             }
           } finally { $archive.Dispose() }
           $env:DAVIEWER_PLAYBACK_PROBE_FIXTURES = $fixture
+          $failures = @()
           foreach ($case in @(@{Label='original'; Directory=$original}, @{Label='candidate'; Directory=$candidate})) {
-            $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT = Join-Path $env:RUNNER_TEMP ("playback-" + $case.Label + ".json")
-            $exe = Join-Path $case.Directory 'daviewer.exe'
-            $p = Start-Process $exe -WorkingDirectory $case.Directory -PassThru
-            if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force ; throw "$($case.Label) timed out" }
-            if (-not (Test-Path $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT)) { throw "$($case.Label) exit $($p.ExitCode) without result" }
-            $result = Get-Content $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT -Raw
-            Write-Output "$($case.Label) $result"
-            $status = $result | ConvertFrom-Json
-            Write-Output "$($case.Label) process exit code recorded by host: '$($p.ExitCode)'"
-            if ($null -ne $p.ExitCode -and $p.ExitCode -ne 0) { throw "$($case.Label) probe exited unsuccessfully" }
-            if ($status.ok -ne $true -or $status.results.Count -ne 2) { throw "$($case.Label) playback check failed" }
+            try {
+              $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT = Join-Path $env:RUNNER_TEMP ("playback-" + $case.Label + ".json")
+              $exe = Join-Path $case.Directory 'daviewer.exe'
+              $p = Start-Process $exe -WorkingDirectory $case.Directory -PassThru
+              if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force ; throw "$($case.Label) timed out" }
+              if (-not (Test-Path $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT)) { throw "$($case.Label) exit $($p.ExitCode) without result" }
+              $result = Get-Content $env:DAVIEWER_PLAYBACK_PROBE_OUTPUT -Raw
+              Write-Output "$($case.Label) $result"
+              $status = $result | ConvertFrom-Json
+              Write-Output "$($case.Label) process exit code recorded by host: '$($p.ExitCode)'"
+              if ($null -ne $p.ExitCode -and $p.ExitCode -ne 0) { throw "$($case.Label) probe exited unsuccessfully" }
+              if ($status.ok -ne $true -or $status.results.Count -ne 2) { throw "$($case.Label) playback check failed" }
+            } catch {
+              Write-Output "::warning::$($_.Exception.Message)"
+              $failures += $_.Exception.Message
+            }
           }
+          if ($failures.Count -ne 0) { throw ($failures -join '; ') }
