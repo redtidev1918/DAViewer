@@ -40,17 +40,23 @@ apply to the macOS FFmpeg build, the remaining MDK components, or vendor SDKs.
   and `COPYING.LGPLv2.1` SHA-256
   `37828f96b745455c387a19946bc005b5e0b7c4cef782bbd67e9de5130d7d0bdc`.
 - The upstream job log records AMF headers 1.5.3 and source checkout
-  versions of Vulkan-Headers (`450bd223...`) and gas-preprocessor
-  (`f85b9408...`). The workflow also explicitly updates NVENC headers,
-  so the initial submodule checkout alone is not the final NVENC pin.
+  versions of [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers/tree/450bd2232225d6c7728a4108055ac2e37cef6475)
+  and [gas-preprocessor](https://github.com/FFmpeg/gas-preprocessor/tree/f85b94087d168564b777877dfb3a0eeea3d57678).
+  The final NVENC headers checkout was
+  [f2053071ea93137255b6dcf42e9b4c9e0965a44e](https://github.com/FFmpeg/nv-codec-headers/tree/f2053071ea93137255b6dcf42e9b4c9e0965a44e),
+  not the earlier submodule revision.
 
 ## Still needed before distributing a new build
 
-The actual x64 configuration enables shared FFmpeg, libvpl, and the
-libcurl protocol. The inspected PE import table lists Microsoft platform
-and C/C++ runtime DLLs, but no separately imported oneVPL or curl DLL.
-This does not prove the exact static/dynamic dependency set or its
-license obligations. The upstream job pulled unpinned dependency
+The configure command requested shared FFmpeg, oneVPL and the libcurl
+protocol. The successful upstream configure lists libmfx and libvpl among
+its resolved hardware-acceleration libraries and reports it disabled
+`libcurl_protocol` because its dependencies were not satisfied. The
+inspected PE import table lists Microsoft platform and C/C++ runtime DLLs,
+but no separately imported oneVPL or curl DLL. In particular, the requested
+libcurl flag alone is not evidence that curl was included. The exact
+oneVPL/libmfx linkage and relevant versions still need evidence.
+The upstream job pulled unpinned dependency
 archives (`dep.7z` and a `libmdk-dep.zip` nightly) and did not record
 their digests. Confirm the actual linked inputs and their source and
 notices, preserve the applied patch result, and provide the corresponding
