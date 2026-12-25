@@ -33,10 +33,14 @@ class CandidateTrustTest(unittest.TestCase):
                             triggering_actor=triggering, event=NS(pull_request=NS(
                                 head=NS(repo=NS(full_name=repo)), user=NS(login=author, type=kind),
                                 author_association=association)))
-                actual = eval(expression, {'__builtins__': {}}, {
-                    'github': github, 'contains': lambda items, item: item in items,
-                    'fromJSON': json.loads})
-                self.assertEqual(bool(actual), expected)
+                for full, allowed in [('true', expected), ('false', False)]:
+                    with self.subTest(run_full=full):
+                        needs = NS(quality=NS(outputs=NS(run_full=full)))
+                        actual = eval(expression, {'__builtins__': {}}, {
+                            'github': github, 'needs': needs,
+                            'contains': lambda items, item: item in items,
+                            'fromJSON': json.loads})
+                        self.assertEqual(bool(actual), allowed)
         quality = text.split('\n  quality:', 1)[1].split('\n  candidate:', 1)[0]
         self.assertNotRegex(quality, r'(?m)^    if:')
         self.assertNotIn('secrets.', quality)
