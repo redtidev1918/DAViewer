@@ -1,16 +1,16 @@
 <!-- docsite-release-repo: redtidev1918/DAViewer -->
-<!-- docsite-release-tag: v0.7.7 -->
+<!-- docsite-release-tag: v0.7.8 -->
 # 下载 DAViewer
 
 **语言 / Language:** 中文 · [English](/en/download.md)
 
-<!-- docsite: generated from redtidev1918/DAViewer release v0.7.7; do not edit by hand -->
+<!-- docsite: generated from redtidev1918/DAViewer release v0.7.8; do not edit by hand -->
 
 本页由 GitHub Actions 根据发布资产生成。若页面尚未更新，请到 Releases 查看最新版本。 [Releases](https://github.com/redtidev1918/DAViewer/releases)
 
-## 最新版本：`v0.7.7`（2026-12-23）
+## 最新版本：`v0.7.8`（2026-12-25）
 
-[查看 Release 说明与校验和](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.7)
+[查看 Release 说明与校验和](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.8)
 
 ### 安装
 
@@ -32,9 +32,8 @@
 
 | 平台 | 文件 | 大小 | 下载 |
 |---|---|---|---|
-| Android · arm | `DAViewer-v0.7.7-armeabi-v7a.apk` | 10.5 MB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.7/DAViewer-v0.7.7-armeabi-v7a.apk) |
-| Android · arm64 | `DAViewer-v0.7.7-arm64-v8a.apk` | 10.9 MB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.7/DAViewer-v0.7.7-arm64-v8a.apk) |
-| Windows | `DAViewer-v0.7.7-windows.zip` | 22.3 MB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.7/DAViewer-v0.7.7-windows.zip) |
-| macOS | `DAViewer-v0.7.7-macos-unsigned-preview.zip` | 38.7 MB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.7/DAViewer-v0.7.7-macos-unsigned-preview.zip) |
-| 通用 | `RELEASE-METADATA.json` | 2 KB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.7/RELEASE-METADATA.json) |
-| 通用 | `SHA256SUMS` | 0 KB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.7/SHA256SUMS) |
+| Android | `DAViewer-v0.7.8.apk` | 19.0 MB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.8/DAViewer-v0.7.8.apk) |
+| Windows | `DAViewer-v0.7.8-windows.zip` | 14.1 MB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.8/DAViewer-v0.7.8-windows.zip) |
+| macOS | `DAViewer-v0.7.8-macos-unsigned-preview.zip` | 24.2 MB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.8/DAViewer-v0.7.8-macos-unsigned-preview.zip) |
+| 通用 | `RELEASE-METADATA.json` | 2 KB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.8/RELEASE-METADATA.json) |
+| 通用 | `SHA256SUMS` | 0 KB | [下载](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.8/SHA256SUMS) |

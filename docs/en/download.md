@@ -1,16 +1,16 @@
 <!-- docsite-release-repo: redtidev1918/DAViewer -->
-<!-- docsite-release-tag: v0.7.7 -->
+<!-- docsite-release-tag: v0.7.8 -->
 # Download DAViewer
 
 **Language / 语言:** [中文](/download.md) · English
 
-<!-- docsite: generated from redtidev1918/DAViewer release v0.7.7; do not edit by hand -->
+<!-- docsite: generated from redtidev1918/DAViewer release v0.7.8; do not edit by hand -->
 
 GitHub Actions generates this page from release assets. If the page has not been updated yet, check Releases for the latest version. [Releases](https://github.com/redtidev1918/DAViewer/releases)
 
-## Latest version: `v0.7.7` (2026-12-23)
+## Latest version: `v0.7.8` (2026-12-25)
 
-[Release notes and checksums](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.7)
+[Release notes and checksums](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.8)
 
 ### Installation
 
@@ -32,9 +32,8 @@ From left to right: home feed, artwork detail, related works.
 
 | Platform | File | Size | Download |
 |---|---|---|---|
-| All platforms | `RELEASE-METADATA.json` | 2 KB | [Download](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.7/RELEASE-METADATA.json) |
-| All platforms | `SHA256SUMS` | 0 KB | [Download](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.7/SHA256SUMS) |
-| Android · arm | `DAViewer-v0.7.7-armeabi-v7a.apk` | 10.5 MB | [Download](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.7/DAViewer-v0.7.7-armeabi-v7a.apk) |
-| Android · arm64 | `DAViewer-v0.7.7-arm64-v8a.apk` | 10.9 MB | [Download](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.7/DAViewer-v0.7.7-arm64-v8a.apk) |
-| Windows | `DAViewer-v0.7.7-windows.zip` | 22.3 MB | [Download](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.7/DAViewer-v0.7.7-windows.zip) |
-| macOS | `DAViewer-v0.7.7-macos-unsigned-preview.zip` | 38.7 MB | [Download](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.7/DAViewer-v0.7.7-macos-unsigned-preview.zip) |
+| All platforms | `RELEASE-METADATA.json` | 2 KB | [Download](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.8/RELEASE-METADATA.json) |
+| All platforms | `SHA256SUMS` | 0 KB | [Download](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.8/SHA256SUMS) |
+| Android | `DAViewer-v0.7.8.apk` | 19.0 MB | [Download](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.8/DAViewer-v0.7.8.apk) |
+| Windows | `DAViewer-v0.7.8-windows.zip` | 14.1 MB | [Download](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.8/DAViewer-v0.7.8-windows.zip) |
+| macOS | `DAViewer-v0.7.8-macos-unsigned-preview.zip` | 24.2 MB | [Download](https://github.com/redtidev1918/DAViewer/releases/download/v0.7.8/DAViewer-v0.7.8-macos-unsigned-preview.zip) |
