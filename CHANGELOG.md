@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.8](https://github.com/redtidev1918/DAViewer/compare/v0.7.7...v0.7.8) (2026-12-25)
+
+- Windows and macOS use system WebViews for artwork video playback to improve stability when switching videos ([#188](https://github.com/redtidev1918/DAViewer/pull/188)).
+- Android provides a universal APK for ARM64 and 32-bit ARM.
+
 ## [0.7.7](https://github.com/redtidev1918/DAViewer/compare/v0.7.6...v0.7.7) (2026-12-23)
 
 
