@@ -44,7 +44,7 @@
     "stable": 1,
     "prerelease": 1,
     "failed_draft": 2,
-    "pruneStable": true
+    "pruneStable": false
   },
   "checksums": true,
   "sbom": false,
