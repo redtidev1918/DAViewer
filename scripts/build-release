@@ -11,62 +11,6 @@ fi
 
 rm -rf dist/release && mkdir -p dist/release
 for attempt in 1 2 3 4 5; do flutter pub get && break || { test "$attempt" = 5 && exit 1; sleep 15; }; done
-# Keep these exact notices for the Dart plugin wrapper and DAViewer itself.
-# They do not serve as license notices for the separately shipped native SDK.
-write_desktop_notices() {
-    python - "$1" <<'PY'
-import hashlib
-import json
-import sys
-from pathlib import Path
-from urllib.parse import urljoin, urlsplit
-from urllib.request import url2pathname
-
-config = Path(".dart_tool/package_config.json").resolve()
-packages = json.loads(config.read_text(encoding="utf-8"))["packages"]
-fvp = next((package for package in packages if package["name"] == "fvp"), None)
-if fvp is None:
-    raise SystemExit("The resolved Flutter package list does not contain fvp.")
-uri = urlsplit(urljoin(config.as_uri(), fvp["rootUri"]))
-if uri.scheme != "file" or uri.netloc:
-    raise SystemExit("Expected fvp to resolve to a local Flutter package directory.")
-license_path = Path(url2pathname(uri.path)) / "LICENSE"
-try:
-    fvp_notice = license_path.read_bytes()
-except OSError as error:
-    raise SystemExit(f"Cannot read the resolved fvp LICENSE: {error}") from error
-
-# Verified from pub.dev fvp 0.40.0, with archive SHA-256 checked against pubspec.lock.
-expected = "79f6f1ed0d1ca6e9e8c1b37434267e37433d7b3264ef5586647e1ac517621e7e"
-if hashlib.sha256(fvp_notice).hexdigest() != expected:
-    raise SystemExit("fvp LICENSE has changed. Review it before distributing the desktop build.")
-
-release_dir = Path(sys.argv[1])
-(release_dir / "LICENSE-fvp.txt").write_bytes(fvp_notice)
-(release_dir / "LICENSE-DAViewer.txt").write_bytes(Path("LICENSE").read_bytes())
-PY
-}
-
-verify_desktop_zip() {
-    python - "$@" <<'PY'
-import sys
-import zipfile
-from pathlib import Path
-
-release_dir = Path(sys.argv[2])
-with zipfile.ZipFile(sys.argv[1]) as archive:
-    entries = {entry.filename.lower(): entry for entry in archive.infolist()}
-    missing = [name for name in sys.argv[3:] if name.lower() not in entries or not entries[name.lower()].file_size]
-    if missing:
-        raise SystemExit("Desktop ZIP is missing the video backend: " + ", ".join(missing))
-    for name in ("LICENSE-fvp.txt", "LICENSE-DAViewer.txt"):
-        entry = entries.get(name.lower())
-        if entry is None or not entry.file_size or archive.read(entry) != (release_dir / name).read_bytes():
-            raise SystemExit(f"Desktop ZIP is missing the expected copyright notice: {name}")
-    print("Desktop ZIP contains verified fvp and DAViewer copyright notices")
-PY
-}
-
 case "$RUNNER_OS" in
   Linux)
     if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PROPERTIES:-}" ]; then
@@ -87,28 +31,17 @@ case "$RUNNER_OS" in
     flutter build macos --release --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
     macos_release_dir="build/macos/Build/Products/Release"
     macos_zip="DAViewer-v$RELEASE_VERSION-macos-unsigned-preview.zip"
-    write_desktop_notices "$macos_release_dir"
-    # Keep the FFmpeg notices beside the app without modifying its signature.
-    cp licenses/FFmpeg-LGPL-2.1.txt "$macos_release_dir/LICENSE-FFmpeg-LGPL-2.1.txt"
-    cp licenses/macOS-FFmpeg-NOTICE.txt "$macos_release_dir/macOS-FFmpeg-NOTICE.txt"
-    python scripts/verify-desktop-companion-notices.py stage macos "$macos_release_dir"
-    (cd "$macos_release_dir" && zip -r -y "$macos_zip" DAViewer.app LICENSE-fvp.txt LICENSE-DAViewer.txt LICENSE-FFmpeg-LGPL-2.1.txt macOS-FFmpeg-NOTICE.txt LICENSE-libass.txt LICENSE-dav1d.txt)
-    verify_desktop_zip "$macos_release_dir/$macos_zip" "$macos_release_dir"
-    python scripts/verify-desktop-ffmpeg-zip.py macos "$macos_release_dir/$macos_zip"
-    python scripts/verify-desktop-companion-notices.py verify macos "$macos_release_dir/$macos_zip"
+    python scripts/desktop-webview-package.py stage macos "$macos_release_dir"
+    (cd "$macos_release_dir" && zip -r -y "$macos_zip" DAViewer.app ThirdPartyNotices)
+    python scripts/desktop-webview-package.py verify macos "$macos_release_dir" "$macos_release_dir/$macos_zip"
     cp "$macos_release_dir/$macos_zip" dist/release/
     ;;
   Windows)
     flutter build windows --release --dart-define="DAVIEWER_VERSION=$RELEASE_VERSION" --dart-define="DAVIEWER_REVISION=${DAVIEWER_SOURCE_SHA:-${GITHUB_SHA:-local}}"
     windows_release_dir="build/windows/x64/runner/Release"
-    write_desktop_notices "$windows_release_dir"
-    cp licenses/FFmpeg-LGPL-2.1.txt "$windows_release_dir/LICENSE-FFmpeg-LGPL-2.1.txt"
-    cp licenses/Windows-FFmpeg-NOTICE.txt "$windows_release_dir/Windows-FFmpeg-NOTICE.txt"
-    python scripts/verify-desktop-companion-notices.py stage windows "$windows_release_dir"
+    python scripts/desktop-webview-package.py stage windows "$windows_release_dir"
     windows_zip="dist/release/DAViewer-v$RELEASE_VERSION-windows.zip"
     powershell -Command "Compress-Archive -Path '$windows_release_dir/*' -DestinationPath '$windows_zip'"
-    verify_desktop_zip "$windows_zip" "$windows_release_dir" fvp.dll mdk.dll
-    python scripts/verify-desktop-ffmpeg-zip.py windows "$windows_zip"
-    python scripts/verify-desktop-companion-notices.py verify windows "$windows_zip"
+    python scripts/desktop-webview-package.py verify windows "$windows_release_dir" "$windows_zip"
     ;;
 esac

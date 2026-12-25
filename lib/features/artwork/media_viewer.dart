@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:chewie/chewie.dart';
 import 'package:dakit_flutter/dakit_flutter.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
@@ -13,6 +14,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../shared/route_observer.dart';
 import '../../shared/widgets/full_screen_image_viewer.dart';
 import 'artwork_navigation.dart';
+import 'desktop_artwork_video.dart';
 import 'video_controls.dart';
 
 /// Picks the single asset to display inline from an artwork's [media]:
@@ -238,7 +240,14 @@ final class MediaViewerState extends State<MediaViewer> {
     }
     final Widget child;
     if (asset.kind == MediaKind.video) {
-      child = _VideoPlayer(url: url);
+      final width = asset.width ?? 0;
+      final height = asset.height ?? 0;
+      child = useDesktopArtworkVideo(defaultTargetPlatform)
+          ? DesktopArtworkVideo(
+              url: url,
+              aspectRatio: width > 0 && height > 0 ? width / height : null,
+            )
+          : _VideoPlayer(url: url);
     } else if (asset.mimeType == 'image/gif') {
       // Animated GIFs render through Image.network so they actually animate.
       child = _AnimatedImage(

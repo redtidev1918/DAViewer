@@ -100,6 +100,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   RunnerApartment apartment;
 
   flutter::DartProject project(L"data");
+  // Avoid the Windows Impeller access violation when presenting video WebViews.
+  project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
 
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
