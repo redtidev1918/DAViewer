@@ -1,0 +1,58 @@
+name: Retire superseded v0.7.7 installers
+on:
+  push:
+    branches: [ops/retire-v077-downloads]
+    paths: ['.github/workflows/retire-v077-installers.yml']
+permissions:
+  contents: write
+concurrency:
+  group: retire-daviewer-v077-installers
+  cancel-in-progress: false
+jobs:
+  retire:
+    if: github.repository == 'redtidev1918/DAViewer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify the replacement, then remove four old binary assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GH_REPO="$GITHUB_REPOSITORY"
+          test "$GH_REPO" = redtidev1918/DAViewer
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.7.8
+          latest="$(gh release view v0.7.8 --json isDraft,isPrerelease,assets)"
+          jq -e '(.isDraft or .isPrerelease | not) and
+            (([.assets[] | select(.size > 0 and .state == "uploaded") | .name] |
+            sort) == ["DAViewer-v0.7.8-macos-unsigned-preview.zip","DAViewer-v0.7.8-windows.zip","DAViewer-v0.7.8.apk","RELEASE-METADATA.json","SHA256SUMS"])' <<<"$latest" >/dev/null
+          old_tag=v0.7.7
+          downloads=(
+            DAViewer-v0.7.7-arm64-v8a.apk
+            DAViewer-v0.7.7-armeabi-v7a.apk
+            DAViewer-v0.7.7-macos-unsigned-preview.zip
+            DAViewer-v0.7.7-windows.zip
+          )
+          old="$(gh release view "$old_tag" --json assets)"
+          for f in "${downloads[@]}"; do
+            if jq -e --arg f "$f" 'any(.assets[]; .name == $f)' <<<"$old" >/dev/null; then
+              gh release delete-asset "$old_tag" "$f" --yes
+            fi
+          done
+          after="$(gh release view "$old_tag" --json assets)"
+          jq -e '([.assets[].name] | sort) == ["RELEASE-METADATA.json","SHA256SUMS"]' <<<"$after" >/dev/null
+          gh release view "$old_tag" --json body --jq .body > old-release-notes.md
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("old-release-notes.md")
+          body = p.read_text()
+          start = body.find("## 下载\n")
+          if start != -1:
+              end = body.find("\n## ", start + 1)
+              replacement = "## 下载\n\n此版本的安装包已下架，历史发布说明和校验记录保留。请下载[最新正式版](https://github.com/redtidev1918/DAViewer/releases/latest)。\n\n"
+              p.write_text(body[:start] + replacement + (body[end + 1:] if end != -1 else ""))
+          PY
+          gh release edit "$old_tag" --notes-file old-release-notes.md
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.7.8
+          gh release view "$old_tag" --json tagName,isDraft,isPrerelease,assets
