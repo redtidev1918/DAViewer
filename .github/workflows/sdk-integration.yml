@@ -12,6 +12,7 @@ on:
       - 'scripts/verify-desktop-startup.py'
       - '.github/workflows/sdk-integration.yml'
       - 'scripts/test-sdk-trust.py'
+      - 'scripts/sdk-ci-scope.py'
   workflow_dispatch:
 
 permissions:
@@ -29,22 +30,50 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      run_full: ${{ steps.scope.outputs.run_full }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Check whether the PR only bumps the release version
+        id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          python3 scripts/sdk-ci-scope.py --self-test
+          mode=full
+          if [[ "$EVENT" == pull_request && "$BASE_SHA" =~ ^[0-9a-f]{40}$ &&
+                "$HEAD_SHA" == "$(git rev-parse HEAD)" ]] &&
+             git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
+            mode="$(python3 scripts/sdk-ci-scope.py "$BASE_SHA" "$HEAD_SHA")" || mode=full
+          fi
+          if [[ "$mode" == version-only ]]; then
+            echo "run_full=false" >> "$GITHUB_OUTPUT"
+            echo "Only release version and documentation changed; normal CI and release builds still run."
+          else
+            echo "run_full=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.scope.outputs.run_full == 'true'
         with:
           repository: redtidev1918/DAKit
           ref: ${{ env.SDK_SHA }}
           path: .joint-sdk
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        if: steps.scope.outputs.run_full == 'true'
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - name: Verify candidate trust boundary
+        if: steps.scope.outputs.run_full == 'true'
         run: python3 scripts/test-sdk-trust.py
       - name: Verify SDK workspace
+        if: steps.scope.outputs.run_full == 'true'
         working-directory: .joint-sdk
         run: |
           ./tool/verify.sh
@@ -52,6 +81,7 @@ jobs:
           dart run melos run doc
           dart run melos run publish:check
       - name: Verify application with exact SDK source
+        if: steps.scope.outputs.run_full == 'true'
         shell: bash
         run: |
           python3 scripts/configure-sdk-integration.py .joint-sdk --sha "$SDK_SHA"
@@ -66,14 +96,15 @@ jobs:
     # Same-repository branches alone do not establish trust: Dependabot also
     # creates them. Keep bot/fork quality validation separate from signing.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      needs.quality.outputs.run_full == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association) &&
        github.event.pull_request.user.type == 'User' &&
        github.event.pull_request.user.login != 'dependabot[bot]' &&
        github.actor != 'dependabot[bot]' &&
-       github.triggering_actor != 'dependabot[bot]')
+       github.triggering_actor != 'dependabot[bot]'))
     strategy:
       fail-fast: false
       matrix:
