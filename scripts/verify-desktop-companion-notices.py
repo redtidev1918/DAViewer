@@ -10,6 +10,10 @@ NOTICES = {
     "libass": ("libass-ISC.txt", "3ff0e11457a6edccfab065cae0f905a6e1ed80ee"),
     "dav1d": ("dav1d-BSD-2-Clause.txt", "8d4d6418c1ab4adf0a05bddfc11182216d5238a1"),
     "oneVPL": ("oneVPL-MIT.txt", "4e66ab4cc8efac2c57f22e1c6fb78ee91321a9e7"),
+    "FriBidi": ("FriBidi-LGPL-2.1.txt", "f6683e74e0f0130f246dbf7054f4cacc88ca84b0"),
+    "FreeType": ("FreeType-FTL.txt", "b9e8cbd66ffff526113350953f4a2f4252a92f49"),
+    "FreeType-attribution": ("FreeType-Attribution.txt", "95b9b230baf5ed0bbccaee1a3f58b75c6863587a"),
+    "HarfBuzz": ("HarfBuzz-COPYING.txt", "1dd917e9f2e72167de69e3b5dadbc4e7db417da1"),
 }
 SHIPPED = {
     "macos": {
@@ -18,6 +22,11 @@ SHIPPED = {
     },
     "windows": {
         "libass": ("libass.dll", "0940fc116c124555ef1c7ba8aa1278262d2acce4e343a54c1a96ce7cd102c5de"),
+        # These components are statically linked into the audited Windows libass build.
+        "FriBidi": ("libass.dll", "0940fc116c124555ef1c7ba8aa1278262d2acce4e343a54c1a96ce7cd102c5de"),
+        "FreeType": ("libass.dll", "0940fc116c124555ef1c7ba8aa1278262d2acce4e343a54c1a96ce7cd102c5de"),
+        "FreeType-attribution": ("libass.dll", "0940fc116c124555ef1c7ba8aa1278262d2acce4e343a54c1a96ce7cd102c5de"),
+        "HarfBuzz": ("libass.dll", "0940fc116c124555ef1c7ba8aa1278262d2acce4e343a54c1a96ce7cd102c5de"),
         # Statically linked into this specific FFmpeg build, not a standalone DLL.
         "oneVPL": ("ffmpeg-9.dll", "b119ae1ccea8ad6fb76971d77930937593903711f4ce872e9907da86cf9f6dbd"),
     },
@@ -29,7 +38,7 @@ def exact_notice(component):
     data = (ROOT / "licenses" / source).read_bytes()
     blob = b"blob " + str(len(data)).encode("ascii") + b"\0" + data
     if hashlib.sha1(blob).hexdigest() != expected:
-        raise ValueError(f"Unverified upstream license text for {component}.")
+        raise ValueError(f"Unverified notice text for {component}.")
     return f"LICENSE-{component}.txt", data
 
 
@@ -41,11 +50,14 @@ def process(mode, platform, out):
         return
     with zipfile.ZipFile(out) as archive:
         entries = archive.namelist()
+        verified_binary_digests = {}
         for component, (binary, digest) in SHIPPED[platform].items():
             name, data = exact_notice(component)
             if entries.count(binary) != 1:
                 raise ValueError(f"Expected one desktop ZIP entry: {binary}")
-            if hashlib.sha256(archive.read(binary)).hexdigest() != digest:
+            if binary not in verified_binary_digests:
+                verified_binary_digests[binary] = hashlib.sha256(archive.read(binary)).hexdigest()
+            if verified_binary_digests[binary] != digest:
                 raise ValueError(f"Bundled {component} (in {binary}) has changed; re-audit its notice.")
             if entries.count(name) != 1 or archive.read(name) != data:
                 raise ValueError(f"Missing or incorrect notice in desktop ZIP: {name}")
