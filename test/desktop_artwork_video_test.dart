@@ -3,17 +3,22 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('the existing native player remains in use outside macOS and Windows', () {
-    expect(useDesktopArtworkVideo(TargetPlatform.windows), isTrue);
-    expect(useDesktopArtworkVideo(TargetPlatform.macOS), isTrue);
-    expect(useDesktopArtworkVideo(TargetPlatform.android), isFalse);
-    expect(useDesktopArtworkVideo(TargetPlatform.iOS), isFalse);
-    expect(useDesktopArtworkVideo(TargetPlatform.linux), isFalse);
-  });
+  test(
+    'the existing native player remains in use outside macOS and Windows',
+    () {
+      expect(useDesktopArtworkVideo(TargetPlatform.windows), isTrue);
+      expect(useDesktopArtworkVideo(TargetPlatform.macOS), isTrue);
+      expect(useDesktopArtworkVideo(TargetPlatform.android), isFalse);
+      expect(useDesktopArtworkVideo(TargetPlatform.iOS), isFalse);
+      expect(useDesktopArtworkVideo(TargetPlatform.linux), isFalse);
+    },
+  );
 
   test('only HTTP(S) media URLs with no userinfo are accepted', () {
-    expect(desktopArtworkVideoUri('https://example.com/a.webm')?.host,
-        'example.com');
+    expect(
+      desktopArtworkVideoUri('https://example.com/a.webm')?.host,
+      'example.com',
+    );
     for (final url in <String>[
       '',
       'javascript:alert(1)',

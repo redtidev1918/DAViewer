@@ -130,7 +130,8 @@ final class DesktopArtworkVideo extends ConsumerStatefulWidget {
   final double? aspectRatio;
 
   @override
-  ConsumerState<DesktopArtworkVideo> createState() => _DesktopArtworkVideoState();
+  ConsumerState<DesktopArtworkVideo> createState() =>
+      _DesktopArtworkVideoState();
 }
 
 // All Windows video widgets share one event channel and its last value.
@@ -138,16 +139,17 @@ final class _WindowsActivation {
   _WindowsActivation._() {
     const EventChannel('daviewer/windows_activation')
         .receiveBroadcastStream()
-        .listen((event) => active.value = event == true,
-                onError: (Object error) => active.value = false);
+        .listen(
+          (event) => active.value = event == true,
+          onError: (Object error) => active.value = false,
+        );
   }
 
   static final instance = _WindowsActivation._();
   final active = ValueNotifier(false);
 }
 
-final class _DesktopArtworkVideoState
-    extends ConsumerState<DesktopArtworkVideo>
+final class _DesktopArtworkVideoState extends ConsumerState<DesktopArtworkVideo>
     with WidgetsBindingObserver, RouteAware {
   ModalRoute<void>? _subscribedRoute;
   InAppWebViewController? _browser;
@@ -168,11 +170,13 @@ final class _DesktopArtworkVideoState
     }
     // Flutter reports inactive when its embedded native WebView takes focus.
     // The Windows HWND event stream decides whether the whole app deactivated.
-    final hardBackground = _lifecycle == AppLifecycleState.hidden ||
+    final hardBackground =
+        _lifecycle == AppLifecycleState.hidden ||
         _lifecycle == AppLifecycleState.paused ||
         _lifecycle == AppLifecycleState.detached;
     return !hardBackground && windows.active.value;
   }
+
   bool _checking = false;
 
   @override
@@ -261,7 +265,10 @@ final class _DesktopArtworkVideoState
     unawaited(_evaluate(controller, 'window.daSetVisible?.($visible)'));
   }
 
-  Future<dynamic> _evaluate(InAppWebViewController controller, String js) async {
+  Future<dynamic> _evaluate(
+    InAppWebViewController controller,
+    String js,
+  ) async {
     try {
       return await controller
           .evaluateJavascript(source: js)
@@ -331,7 +338,10 @@ final class _DesktopArtworkVideoState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(s.videoLoadFailed, style: const TextStyle(color: Colors.white)),
+            Text(
+              s.videoLoadFailed,
+              style: const TextStyle(color: Colors.white),
+            ),
             TextButton.icon(
               onPressed: _restart,
               icon: const Icon(Icons.refresh),
@@ -364,7 +374,8 @@ final class _DesktopArtworkVideoState
         onCreateWindow: (_, _) async => false,
         shouldOverrideUrlLoading: (_, action) async {
           final url = action.request.url;
-          if (action.isForMainFrame == true && url?.toString() != 'about:blank') {
+          if (action.isForMainFrame == true &&
+              url?.toString() != 'about:blank') {
             return NavigationActionPolicy.CANCEL;
           }
           return NavigationActionPolicy.ALLOW;
