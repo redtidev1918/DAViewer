@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: app-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   quality:
     # Skip release-please PRs (authored by github-actions[bot]): GitHub holds their
@@ -34,13 +38,13 @@ jobs:
             sleep 15
           done
           exit 1
-      - run: flutter analyze
+      - run: flutter analyze --no-pub
       - run: dart format --output=none --set-exit-if-changed lib test
       - name: Test with the release version define
         shell: bash
         run: |
           release_version=$(python3 -c 'import json; print(json.load(open(".release-please-manifest.json"))["."])')
-          flutter test --dart-define="DAVIEWER_VERSION=$release_version"
+          flutter test --no-pub --dart-define="DAVIEWER_VERSION=$release_version"
       - name: Chinese release notes for current manifest version
         shell: bash
         run: |
