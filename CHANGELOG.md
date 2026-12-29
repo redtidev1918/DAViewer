@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.9](https://github.com/redtidev1918/DAViewer/compare/v0.7.8...v0.7.9) (2026-12-29)
+
+
+### Bug Fixes
+
+* retain scrolled videos and open supported links in-app ([096a568](https://github.com/redtidev1918/DAViewer/commit/096a56874a2490e43c8888f2bb38b49791a80f40))
+
 ## [0.7.8](https://github.com/redtidev1918/DAViewer/compare/v0.7.7...v0.7.8) (2026-12-25)
 
 - Windows and macOS use system WebViews for artwork video playback to improve stability when switching videos ([#188](https://github.com/redtidev1918/DAViewer/pull/188)).
