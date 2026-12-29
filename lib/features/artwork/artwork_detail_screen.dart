@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dakit_flutter/dakit_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../shared/widgets/app_feedback.dart';
 
@@ -10,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/data/da_uri.dart';
 import '../../core/diagnostics/error_text.dart';
 import '../../core/history/visit_history_store.dart';
 import '../../core/auth/media_session_signal.dart';
@@ -68,6 +70,7 @@ final class _ArtworkDetailScreenState extends ConsumerState<ArtworkDetailScreen>
   bool _navigatingArtwork = false;
   String? _recordedVisitId;
   String? _reportedTransferFailure;
+  late VoidCallback _releaseLinkAuthor;
 
   late final AnimationController _heartController = AnimationController(
     vsync: this,
@@ -93,12 +96,16 @@ final class _ArtworkDetailScreenState extends ConsumerState<ArtworkDetailScreen>
   @override
   void initState() {
     super.initState();
-    // When opened from a pasted link the author comes from the URL (there is
-    // no cached feed item); surface it for the numeric-id resolver.
-    ref.read(linkUsernameProvider.notifier).state = widget.username;
+    _bindLinkAuthor();
     // Warm the image cache for the adjacent artworks so swiping to them is
     // instant instead of flashing a placeholder while their media loads.
     WidgetsBinding.instance.addPostFrameCallback((_) => _prefetchNeighbors());
+  }
+
+  void _bindLinkAuthor() {
+    _releaseLinkAuthor = ref
+        .read(artworkLinkAuthorsProvider)
+        .bind(widget.artworkId, widget.username);
   }
 
   void _prefetchNeighbors() {
@@ -143,6 +150,7 @@ final class _ArtworkDetailScreenState extends ConsumerState<ArtworkDetailScreen>
 
   @override
   void dispose() {
+    _releaseLinkAuthor();
     _heartController.dispose();
     unawaited(_subscription?.cancel());
     super.dispose();
@@ -151,6 +159,11 @@ final class _ArtworkDetailScreenState extends ConsumerState<ArtworkDetailScreen>
   @override
   void didUpdateWidget(covariant ArtworkDetailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.artworkId != widget.artworkId ||
+        oldWidget.username != widget.username) {
+      _releaseLinkAuthor();
+      _bindLinkAuthor();
+    }
     if (oldWidget.artworkId == widget.artworkId) return;
     _recordedVisitId = null;
     unawaited(_subscription?.cancel());
@@ -200,11 +213,38 @@ final class _ArtworkDetailScreenState extends ConsumerState<ArtworkDetailScreen>
     }
   }
 
-  void _openLink(String? url) {
-    if (url == null || url.isEmpty) return;
-    final uri = Uri.tryParse(url);
-    if (uri == null) return;
-    unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
+  Future<void> _openLink(String? url, Uri pageUri) async {
+    final href = url?.trim();
+    if (href == null || href.isEmpty || href.startsWith('#')) return;
+    final reference = Uri.tryParse(href);
+    if (reference == null) return;
+    final uri = pageUri.resolveUri(reference);
+
+    if ((uri.isScheme('http') || uri.isScheme('https')) &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty) {
+      final link = parseDeviantArtUrl(uri.toString());
+      if (link != null) {
+        unawaited(context.push<void>(link.route));
+        return;
+      }
+    } else if (!uri.isScheme('mailto') && !uri.isScheme('tel')) {
+      // Do not hand arbitrary schemes from artwork markup to the OS.
+      return;
+    }
+
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } on PlatformException {
+      // A launcher may report failure as false or as a platform error.
+    }
+    if (!mounted) return;
+    showFeedback(
+      context,
+      strings(ref.read(appLanguageProvider)).openLinkFailed,
+      source: 'artwork-link',
+      severity: AppNoticeSeverity.error,
+    );
   }
 
   Future<void> _download(
@@ -659,7 +699,7 @@ final class _ArtworkDetailScreenState extends ConsumerState<ArtworkDetailScreen>
                 artworkDescriptionResolutionProvider(widget.artworkId),
               );
             },
-            onOpenLink: _openLink,
+            onOpenLink: (url) => unawaited(_openLink(url, artwork.pageUri)),
           ),
           if (tags.isNotEmpty) ArtworkTagsSection(tags: tags),
           if (!isTextWork && media.isNotEmpty) ...[

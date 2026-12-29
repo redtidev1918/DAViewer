@@ -25,6 +25,10 @@
 
 | T-021 | Windows 视频播放与初始化失败恢复 | IN_PROGRESS | [#169](https://github.com/redtidev1918/DAViewer/issues/169)、PR [#170](https://github.com/redtidev1918/DAViewer/pull/170)、PR [#171](https://github.com/redtidev1918/DAViewer/pull/171)。`v0.7.6+245` 已 [Release Verified](../docs/regressions/032-windows-video-playback.md#release-0-7-6)（发布运行 `51242721844`、三平台资产与线上下载页均已核验）。候选 `915d881` 已通过替代 SFW 视频（`SendMeOnMyWay-Map-Part-2-1038862813`）后台实机播放与进度推进验收；原报告作品缺链接无法复测，未测音频输出，保持 #169 和 #156 开放等待报告人复测反馈。见 [REG-032](../docs/regressions/032-windows-video-playback.md)。 |
 
+| T-022 | 作品详情纵向滚动后视频重新加载 | IN_PROGRESS | 已用 Widget 回归覆盖同一控制器、进度、暂停/播放状态与离屏移除后的释放；候选 Android 实机待验。见 [HANDOFF](HANDOFF.md)。 |
+
+| T-023 | 作品详情内链接优先走站内路由 | IN_PROGRESS | 支持已有站内路由的地址在 App 内打开；外链及未支持网页保留浏览器。Android 原入口待验。见 [HANDOFF](HANDOFF.md)。 |
+
 ## 更新规则
 
 - 新任务先入表再动手；`BLOCKED` 必须写原因与解锁条件。

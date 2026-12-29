@@ -470,6 +470,8 @@ final class AppStrings {
 
   // --- home open-link dialog ---
   String get openLinkTooltip => _lang == AppLanguage.zh ? '打开链接' : 'Open link';
+  String get openLinkFailed =>
+      _lang == AppLanguage.zh ? '无法打开链接' : 'Could not open the link';
   String get openLinkTitle =>
       _lang == AppLanguage.zh ? '打开 DeviantArt 链接' : 'Open DeviantArt link';
   String get openLinkHint => _lang == AppLanguage.zh

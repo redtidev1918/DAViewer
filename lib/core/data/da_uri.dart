@@ -18,7 +18,11 @@ DaLink? parseDeviantArtUrl(String text) {
   final uri = Uri.tryParse(
     trimmed.contains('://') ? trimmed : 'https://$trimmed',
   );
-  if (uri == null) return null;
+  if (uri == null ||
+      (!uri.isScheme('http') && !uri.isScheme('https')) ||
+      uri.userInfo.isNotEmpty) {
+    return null;
+  }
 
   final host = uri.host.toLowerCase();
   final isDa = host == 'deviantart.com' || host.endsWith('.deviantart.com');
@@ -30,7 +34,7 @@ DaLink? parseDeviantArtUrl(String text) {
 
   // fav.me/<short> (or a bare shortcode path on deviantart.com).
   if (isFavMe && segments.length == 1) {
-    return DaLink._('/artwork/${segments.first}');
+    return DaLink._('/artwork/${Uri.encodeComponent(segments.first)}');
   }
 
   // /<user>/art/<title>-<numericId>
@@ -42,7 +46,9 @@ DaLink? parseDeviantArtUrl(String text) {
       // Carry the author along: the numeric-id resolver needs it to find the
       // deviation (and R18 ones in particular).
       final username = segments[artIndex - 1];
-      return DaLink._('/artwork/$numeric?username=$username');
+      return DaLink._(
+        '/artwork/$numeric?username=${Uri.encodeQueryComponent(username)}',
+      );
     }
   }
 
@@ -58,7 +64,7 @@ DaLink? parseDeviantArtUrl(String text) {
       'gallery',
       'search',
     }.contains(name.toLowerCase())) {
-      return DaLink._('/artist/$name');
+      return DaLink._('/artist/${Uri.encodeComponent(name)}');
     }
   }
 
