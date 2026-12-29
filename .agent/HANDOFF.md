@@ -2,6 +2,12 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-30｜DAViewer 0.7.9 发布与核验
+
+- 作品详情的滚动续播与站内链接修复见 [#191](https://github.com/redtidev1918/DAViewer/pull/191)。先合双语说明 [#192](https://github.com/redtidev1918/DAViewer/pull/192)，再合版本 [#193](https://github.com/redtidev1918/DAViewer/pull/193)。正式产物源码为 `159eadd61d02a9cd1a8fd6bdd486986d45d94472`，DAKit 沿用 pub.dev 发布版本：`dakit_api 1.2.1`、`dakit_core 2.0.0`、`dakit_flutter 1.1.0`、`dakit_web 0.3.1`。
+- **Release Verified**：[正式构建 52625923113](https://github.com/redtidev1918/DAViewer/actions/runs/52625923113) 三平台与发布检查成功。[v0.7.9](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.9) 非草稿、非预发行；APK、Windows ZIP、macOS 未签名预览 ZIP 已实际下载，其 SHA-256 与发布清单和元数据一致。线上[中文](https://redtidev1918.github.io/DAViewer/download)与[英文](https://redtidev1918.github.io/DAViewer/en/download)均回读到新版及三平台链接。
+- 旧 0.7.7 历史发布 PR #175 曾阻塞版本生成，已按 ReleaseGraph 历史豁免流程完成确认，未移动旧 tag 或改动旧安装包。两项修复的 Android 真机及原生 WebView2 回归仍待，不能用自动化或发布成功代替。
+
 ### 2026-12-30｜作品描述与日志链接优先站内打开
 
 - 作品详情的富文本点击曾无条件调用系统浏览器。现在用作品页面解析相对地址，复用已有作品 / 作者 / 画廊主页路由；官网尚无对应站内路由的页面和普通外链继续由浏览器处理。显式「在浏览器中打开」入口保持原样。
