@@ -27,6 +27,8 @@
 
 | T-022 | 作品详情纵向滚动后视频重新加载 | IN_PROGRESS | 已用 Widget 回归覆盖同一控制器、进度、暂停/播放状态与离屏移除后的释放；候选 Android 实机待验。见 [HANDOFF](HANDOFF.md)。 |
 
+| T-023 | 作品详情内链接优先走站内路由 | IN_PROGRESS | 支持已有站内路由的地址在 App 内打开；外链及未支持网页保留浏览器。Android 原入口待验。见 [HANDOFF](HANDOFF.md)。 |
+
 ## 更新规则
 
 - 新任务先入表再动手；`BLOCKED` 必须写原因与解锁条件。

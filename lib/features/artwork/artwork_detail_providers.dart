@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:dakit_flutter/dakit_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
 
 import '../../core/auth/session_state.dart';
 import '../../core/auth/web_session_controller.dart';
@@ -29,10 +28,31 @@ import 'more_like_this_failure.dart';
 /// UUIDs, e.g. `97B067C2-…`).
 bool isNumericDeviationId(String id) => RegExp(r'^\d+$').hasMatch(id);
 
-/// The artwork's author when the detail was opened from a pasted link. Feed
-/// items already carry the author, so this is only set by [ArtworkDetailScreen]
-/// from the link's URL segment.
-final linkUsernameProvider = StateProvider<String?>((ref) => null);
+/// Author hints from open artwork links are keyed by deviation. They are
+/// route input, not reactive state: pushing a detail must not update another
+/// detail's provider while Flutter is building.
+final artworkLinkAuthorsProvider = Provider<ArtworkLinkAuthors>(
+  (ref) => ArtworkLinkAuthors(),
+);
+
+final class ArtworkLinkAuthors {
+  final _authors = <String, Map<Object, String>>{};
+
+  String? forArtwork(String artworkId) => _authors[artworkId]?.values.last;
+
+  VoidCallback bind(String artworkId, String? username) {
+    if (username == null || username.isEmpty) return () {};
+    final owner = Object();
+    final authors = _authors.putIfAbsent(artworkId, () => {});
+    authors[owner] = username;
+    return () {
+      // An already released owner must not remove a later route's hint.
+      if (authors.remove(owner) != null && authors.isEmpty) {
+        _authors.remove(artworkId);
+      }
+    };
+  }
+}
 
 /// Retry session-dependent detail data after a confirmed web login.
 final artworkSessionRecoveryProvider = Provider<void Function()>((ref) {
@@ -55,6 +75,11 @@ final artworkSessionRecoveryProvider = Provider<void Function()>((ref) {
 final webArtworkInitPayloadProvider = FutureProvider.autoDispose
     .family<Map<Object?, Object?>?, String>((ref, artworkId) async {
       if (!isNumericDeviationId(artworkId)) return null;
+      final cached = ref.read(artworkStoreProvider)[artworkId];
+      final username =
+          cached?.author.username ??
+          ref.read(artworkLinkAuthorsProvider).forArtwork(artworkId) ??
+          '';
       final access = ref.read(artworkAccessControllerProvider.notifier);
       final epoch = access.sessionEpoch;
       var csrf = ref.watch(
@@ -69,9 +94,6 @@ final webArtworkInitPayloadProvider = FutureProvider.autoDispose
       }
       final webSession = ref.read(webSessionProvider);
       final cookieHeader = await webSession.cookieHeader();
-      final cached = ref.read(artworkStoreProvider)[artworkId];
-      final username =
-          cached?.author.username ?? ref.read(linkUsernameProvider) ?? '';
       final runtime = ref.watch(runtimeProvider);
       final payload = await ArtworkWebRepository(runtime.dio!).init(
         deviationId: artworkId,
@@ -262,9 +284,12 @@ final journalHtmlProvider = FutureProvider.autoDispose.family<String?, String>((
   // Pasted links have no cached artwork yet, so their type is unknown until
   // the init round-trip; attempt the text fetch there and let the endpoint
   // answer null for image works.
+  final username =
+      cached?.author.username ??
+      ref.read(artworkLinkAuthorsProvider).forArtwork(artworkId) ??
+      '';
   final mightBeText = cached == null
-      ? isNumericDeviationId(artworkId) &&
-            (ref.read(linkUsernameProvider)?.isNotEmpty ?? false)
+      ? isNumericDeviationId(artworkId) && username.isNotEmpty
       : cached.pageUri.path.contains('/journal/') || cached.media.isEmpty;
   if (!mightBeText) {
     return null;
@@ -282,8 +307,6 @@ final journalHtmlProvider = FutureProvider.autoDispose.family<String?, String>((
   final webSession = ref.read(webSessionProvider);
   final cookieHeader = await webSession.cookieHeader();
   final runtime = ref.watch(runtimeProvider);
-  final username =
-      cached?.author.username ?? ref.read(linkUsernameProvider) ?? '';
   if (username.isEmpty) return null;
   return JournalContentFetcher(runtime.dio!).fetchHtml(
     deviationId: numericId,
