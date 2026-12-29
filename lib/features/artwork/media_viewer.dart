@@ -92,7 +92,8 @@ final class MediaViewer extends StatefulWidget {
   State<MediaViewer> createState() => MediaViewerState();
 }
 
-final class MediaViewerState extends State<MediaViewer> {
+final class MediaViewerState extends State<MediaViewer>
+    with AutomaticKeepAliveClientMixin<MediaViewer> {
   int _page = 0;
   final ArtworkEdgeSwipeTracker _edgeSwipe = ArtworkEdgeSwipeTracker();
 
@@ -101,8 +102,25 @@ final class MediaViewerState extends State<MediaViewer> {
     ...widget.additionalMedia,
   ];
 
+  // Retain the player when the artwork detail ListView evicts off-screen
+  // children. Removing the detail route still disposes it normally.
+  @override
+  bool get wantKeepAlive => _pages.any(
+    (asset) =>
+        asset.kind == MediaKind.video &&
+        asset.availability == MediaAvailability.available &&
+        asset.uri != null,
+  );
+
+  @override
+  void didUpdateWidget(covariant MediaViewer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    updateKeepAlive();
+  }
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final pages = _pages;
     final fullScreenPages = pages.where(_canOpenFullScreen).toList();
     if (pages.isEmpty) {

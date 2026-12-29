@@ -5,6 +5,7 @@ import 'package:dakit_flutter/dakit_flutter.dart';
 import 'package:daviewer/features/artwork/media_viewer.dart';
 import 'package:daviewer/shared/route_observer.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -193,6 +194,84 @@ void main() {
   Future<void> uncover(WidgetTester tester) async {
     navigator.currentState!.pop();
     await tester.pumpAndSettle();
+  }
+
+  for (final playing in [true, false]) {
+    testWidgets(
+      'scrolling a ${playing ? 'playing' : 'paused'} video out and back '
+      'retains its controller, position and playback state',
+      (tester) async {
+        final scroll = ScrollController();
+        addTearDown(scroll.dispose);
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              navigatorObservers: [routeObserver],
+              home: Scaffold(
+                body: ListView(
+                  controller: scroll,
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+                  children: [
+                    MediaViewer(
+                      media: [
+                        MediaAsset(
+                          id: 'video',
+                          kind: MediaKind.video,
+                          role: MediaRole.preview,
+                          availability: MediaAvailability.available,
+                          uri: Uri.parse('https://example.test/video.mp4'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2400),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        final video = find.byType(Chewie);
+        final controller = tester
+            .widget<Chewie>(video)
+            .controller
+            .videoPlayerController;
+        const position = Duration(seconds: 24);
+        if (!playing) await pause(tester);
+        expect(controller.value.isPlaying, playing);
+        await controller.seekTo(position);
+        await tester.pump(const Duration(milliseconds: 200));
+        final eventsBeforeScroll = List<String>.of(platform.playerEvents);
+
+        scroll.jumpTo(1500);
+        await tester.pump();
+        await settlePlayerSwap(tester);
+        expect(video.hitTestable(), findsNothing);
+
+        scroll.jumpTo(0);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(video.hitTestable(), findsOneWidget);
+        final returned = tester
+            .widget<Chewie>(video)
+            .controller
+            .videoPlayerController;
+        expect(returned, same(controller));
+        expect(returned.value.position, position);
+        expect(returned.value.isPlaying, playing);
+        expect(platform.streams, hasLength(1));
+        expect(platform.playerEvents, eventsBeforeScroll);
+
+        // Removing the detail while the video is retained off-screen must
+        // release its player, not leave a running decoder behind.
+        scroll.jumpTo(1500);
+        await tester.pump();
+        await cleanup(tester);
+        await settlePlayerSwap(tester);
+        expect(platform.playerEvents, contains('dispose:0'));
+      },
+    );
   }
 
   testWidgets('paused background taps never call play in any region', (

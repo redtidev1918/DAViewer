@@ -2,6 +2,12 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+### 2026-12-30｜作品详情滚出视频后返回
+
+- 在独立源码副本以 `e604263` 为基线。作品详情的纵向 `ListView` 会回收移出视口的媒体子树，播放中的控制器因此在返回时被替换。只在含可播视频的 `MediaViewer` 请求保活，覆盖移动端和桌面共用布局；新 URL、离开详情页和后台规则沿用原逻辑。未更改 DAKit、协议、重试策略或发布配置。
+- 新增播放中和暂停时的滚动回归。旧代码的播放中用例因返回时控制器不同而失败；修复后两个用例均通过，验证控制器身份、进度、播放状态、初始化次数和永久移除后的释放。
+- 验证范围：Flutter 3.47.1 / Dart 3.13.1；格式检查、静态分析及全量 711 项测试通过（含播放和桌面视频 18 项）。原报告 Android 实机、原生 WebView2 未复测，未打 APK、未推送、未发布。下一步在 Android 用同一作品播放、滑到画面完全离屏、滑回，确认无重新加载或进度归零，并检查离开详情后不再播放。
+
 ### 2026-12-23 DAViewer 0.7.6 发布与核验
 
 - PR [#170](https://github.com/redtidev1918/DAViewer/pull/170)（含双语 `.github/release-notes/0.7.6.md` 与候选验收记录）全绿后 squash 合并（`1042707`）；`release-please` 版本 PR [#171](https://github.com/redtidev1918/DAViewer/pull/171)（`0.7.6+245`）全绿后 squash 合并（`638e4a7`）。沿用已发布 DAKit 依赖（`dakit_api 1.2.1`、`dakit_core 2.0.0`、`dakit_web 0.3.1`、`dakit_flutter 1.1.0`）。
