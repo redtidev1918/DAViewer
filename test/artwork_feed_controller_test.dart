@@ -61,6 +61,31 @@ void main() {
     });
   }
 
+  test(
+    'verification while a stale request is in flight queues one recovery',
+    () async {
+      final first = Completer<Page<Artwork>>();
+      final reasons = <String>[];
+      final controller = ArtworkFeedController(
+        (_) async {
+          if (reasons.length == 1) return first.future;
+          return Page<Artwork>(items: [artwork(2)], hasMore: false);
+        },
+        autoLoad: false,
+        onRequestStarted: reasons.add,
+      );
+      addTearDown(controller.dispose);
+      final request = controller.refresh();
+      final recovered = controller.recoverInitialPage();
+      final duplicate = controller.recoverInitialPage();
+
+      first.completeError(StateError('old session no longer works'));
+      await Future.wait([request, recovered, duplicate]);
+      expect(reasons, ['initial_load', 'session_recovered']);
+      expect(controller.state.items.single.id, 'art-2');
+    },
+  );
+
   test('cold start keeps an empty live first page over a late cache', () async {
     final reasons = <String>[];
     final controller = ArtworkFeedController(

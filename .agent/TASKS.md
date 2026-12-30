@@ -31,6 +31,8 @@
 
 | T-024 | 发布 0.7.9 并核验下载 | DONE | 正式发布、三平台文件校验和及双语下载页均已验证；T-022、T-023 的 Android 实机仍待验。见 [HANDOFF](HANDOFF.md)。 |
 
+| T-025 | 账号不匹配时恢复首页推荐 | IN_PROGRESS | 网页登录明确提示两边账号并允许重新选择；同账号回归和 Android 实机证据见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md#android-account-mismatch-after-cookie-expiry)。 |
+
 ## 更新规则
 
 - 新任务先入表再动手；`BLOCKED` 必须写原因与解锁条件。

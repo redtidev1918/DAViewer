@@ -7,6 +7,36 @@
 
 **Related report:** [Issue #156](https://github.com/redtidev1918/DAViewer/issues/156)
 
+
+## Android account mismatch after cookie expiry
+
+**2026-12-31 — Partial.** The owner had an existing native OAuth account.
+The website session later expired. After Google returned, the official API
+was still authenticated and the WebView found a signed-in website identity.
+The host rejected that identity with `identity_mismatch`. Home started a
+new recommendation request, but it correctly refused to fetch without
+same-account verification. This is not evidence of a failed Google popup,
+a missing Home refresh, or a failure of the official OAuth channel.
+
+The embedded login screen now explains the account conflict where it occurs.
+The user can reopen the website login with the OAuth account unchanged, or
+explicitly choose to switch, which runs normal app sign-out then starts
+a fresh authorization in the same screen. The user can also dismiss the
+choice without losing their existing app session. Foreign cookies cannot
+refresh the feed, and the wrong-account report cannot close the login screen. The existing host-side regression fixture changes only the reported
+identity; it is not a new captured website protocol fixture. Android
+acceptance still needs the original retained-account sequence: expire the
+web session, choose another identity, then retry with the original identity
+and confirm that the personalized feed loads after verification and restart.
+
+A separate Home regression showed that a session recovery signal could arrive
+before an earlier first-page request had finished failing. The feed now
+retries once after that request settles, and still ignores overlapping
+refreshes. Stale recommendations also refresh in place when the tab is
+visible and near the top. Fresh, hidden, or actively scrolled lists are left
+alone. Tests control the clock and request completion; no network result is
+used as a substitute for device evidence.
+
 ## Embedded login candidate, 2026-12-19
 
 The system browser experiment below was retired. The current candidate
