@@ -208,6 +208,16 @@ final class AppStrings {
   String get verifyWebSessionHint => _lang == AppLanguage.zh
       ? '应用已获授权。请在此验证同一账号，以使用个性化推荐。'
       : 'App authorized. Verify the same account here for personalized recommendations.';
+  String webSessionAccountMismatch(String app, String web) =>
+      _lang == AppLanguage.zh
+      ? '应用正在用 $app，刚才登录的是 $web。你想继续用哪个账号？'
+      : 'The app is using $app, but you just signed in as $web. '
+            'Which account do you want to use?';
+  String webSessionKeepAccount(String username) =>
+      _lang == AppLanguage.zh ? '继续用 $username' : 'Keep using $username';
+  String get webSessionSwitchAccount =>
+      _lang == AppLanguage.zh ? '退出并切换账号' : 'Sign out and switch';
+  String get webSessionNotNow => _lang == AppLanguage.zh ? '稍后' : 'Not now';
   String get verifyWebSession =>
       _lang == AppLanguage.zh ? '验证网页会话' : 'Verify session';
   String get loginNetworkFailure => _lang == AppLanguage.zh

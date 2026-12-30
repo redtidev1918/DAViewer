@@ -5,8 +5,8 @@ import 'dart:io';
 import 'package:dakit_flutter/dakit_flutter.dart';
 import 'package:daviewer/core/auth/auth_controller.dart';
 import 'package:daviewer/core/auth/auth_state.dart';
-import 'package:daviewer/core/auth/session_state.dart';
 import 'package:daviewer/core/auth/web_session_controller.dart';
+import 'package:daviewer/core/auth/web_session_status.dart';
 import 'package:daviewer/core/auth/web_session_store.dart';
 import 'package:daviewer/core/auth/webview_oauth_bridge.dart';
 import 'package:daviewer/core/data/web_session.dart' as web;
@@ -400,4 +400,124 @@ void main() {
       );
     },
   );
+
+  Future<void> deliverAccountMismatch(
+    WidgetTester tester,
+    _AutoClosePlatform platform,
+  ) async {
+    // Advance both the frame-owned cookie queue and real secure-store I/O.
+    await tester.pump(const Duration(milliseconds: 350));
+    platform.username = 'other-artist';
+    platform.deliverLoadStop();
+    final banner = find.byKey(const ValueKey('web-session-account-mismatch'));
+    for (var attempt = 0; attempt < 100; attempt++) {
+      await tester.pump(const Duration(milliseconds: 5));
+      if (banner.evaluate().isNotEmpty) return;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+    }
+  }
+
+  testWidgets('a different web account offers retry without closing', (
+    tester,
+  ) async {
+    final booted = await boot(tester);
+    final platform = booted.platform;
+    final mismatch = find.byKey(const ValueKey('web-session-account-mismatch'));
+    await deliverAccountMismatch(tester, booted.platform);
+    expect(mismatch, findsOneWidget);
+    expect(booted.observer.pops, 0);
+    expect(
+      booted.container.read(authControllerProvider).account?.username,
+      'artist',
+    );
+    expect(
+      booted.container.read(webSessionControllerProvider).isLoggedIn,
+      isFalse,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('web-session-retry-account')));
+    for (
+      var attempt = 0;
+      attempt < 100 && platform.launches.isEmpty;
+      attempt++
+    ) {
+      await tester.pump(const Duration(milliseconds: 5));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+    }
+    await tester.pump();
+    expect(platform.launches.last.path, '/users/login');
+    expect(mismatch, findsNothing);
+
+    platform.url = WebUri('https://www.deviantart.com/');
+    platform.username = 'artist';
+    platform.deliverLoadStop();
+    for (
+      var attempt = 0;
+      attempt < 100 && booted.observer.pops == 0;
+      attempt++
+    ) {
+      await tester.pump(const Duration(milliseconds: 5));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(booted.observer.pops, 1);
+    expect(
+      booted.container.read(webSessionControllerProvider).username,
+      'artist',
+    );
+    expect(booted.container.read(webSessionStatusProvider).isHealthy, isTrue);
+  });
+
+  testWidgets('switching accounts signs out instead of using foreign cookies', (
+    tester,
+  ) async {
+    final booted = await boot(tester);
+    await deliverAccountMismatch(tester, booted.platform);
+    final switchButton = find.byKey(
+      const ValueKey('web-session-switch-account'),
+    );
+    expect(switchButton, findsOneWidget);
+    expect(booted.container.read(authControllerProvider).oauthSignedIn, isTrue);
+
+    await tester.runAsync(() async {
+      await tester.tap(switchButton);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    expect(
+      booted.container.read(authControllerProvider).status,
+      AuthStatus.signedOut,
+    );
+    expect(
+      booted.container.read(webSessionControllerProvider).isLoggedIn,
+      isNot(true),
+    );
+    expect(booted.container.read(webSessionStatusProvider).isHealthy, isFalse);
+    // This fixture intentionally has no OAuth transport. It can verify the
+    // logout fence but not a Google/provider authorization.
+    expect(booted.observer.pops, 0);
+    expect(switchButton, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('deferring keeps the authorized account and exits login', (
+    tester,
+  ) async {
+    final booted = await boot(tester);
+    await deliverAccountMismatch(tester, booted.platform);
+    await tester.tap(find.byKey(const ValueKey('web-session-not-now')));
+    await tester.pumpAndSettle();
+    expect(booted.observer.pops, 1);
+    expect(
+      booted.container.read(authControllerProvider).account?.username,
+      'artist',
+    );
+    expect(booted.container.read(webSessionStatusProvider).isHealthy, isFalse);
+  });
 }

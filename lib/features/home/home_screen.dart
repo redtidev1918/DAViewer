@@ -158,7 +158,10 @@ final class PersonalizedFeed extends ConsumerStatefulWidget {
 final class PersonalizedFeedState extends ConsumerState<PersonalizedFeed>
     with WidgetsBindingObserver, AutomaticKeepAliveClientMixin {
   final ScrollController _scrollController = ScrollController();
-  DateTime? _backgroundedAt;
+  TabController? _homeTabs;
+  Timer? _freshnessTimer;
+  DateTime? _lastAutomaticAttempt;
+  bool _automaticCheckQueued = false;
   bool _recoveryUiLogged = false;
 
   Future<void> _refreshFeed() async {
@@ -189,42 +192,95 @@ final class PersonalizedFeedState extends ConsumerState<PersonalizedFeed>
     super.initState();
     AppLogger.instance.info('home', 'personalized widget created');
     WidgetsBinding.instance.addObserver(this);
+    _scrollController.addListener(_queueAutomaticRefresh);
+    _freshnessTimer = Timer.periodic(
+      _automaticRetryInterval,
+      (_) => _queueAutomaticRefresh(),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tabs = DefaultTabController.maybeOf(context);
+    if (!identical(tabs, _homeTabs)) {
+      _homeTabs?.removeListener(_queueAutomaticRefresh);
+      _homeTabs = tabs;
+      tabs?.addListener(_queueAutomaticRefresh);
+    }
+    // Register visibility dependencies so returning to this route or shell
+    // branch also gets a check, not just an OS foreground transition.
+    ModalRoute.isCurrentOf(context);
+    TickerMode.valuesOf(context);
+    _queueAutomaticRefresh();
   }
 
   @override
   void dispose() {
     AppLogger.instance.info('home', 'personalized widget disposed');
     WidgetsBinding.instance.removeObserver(this);
+    _freshnessTimer?.cancel();
+    _homeTabs?.removeListener(_queueAutomaticRefresh);
     _scrollController.dispose();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      _backgroundedAt ??= DateTime.now();
+    if (state == AppLifecycleState.resumed) _queueAutomaticRefresh();
+  }
+
+  void _queueAutomaticRefresh() {
+    if (!mounted || _automaticCheckQueued) return;
+    _automaticCheckQueued = true;
+    // Dependency changes and tab notifications may run during a build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _automaticCheckQueued = false;
+      if (mounted) _refreshIfStaleAndVisible();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _refreshIfStaleAndVisible() {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if ((lifecycle != null && lifecycle != AppLifecycleState.resumed) ||
+        !TickerMode.valuesOf(context).enabled ||
+        !ref.read(webSessionReadyProvider) ||
+        ref.read(webSessionStatusProvider).needsLogin ||
+        ref.read(webSessionControllerProvider).isLoggedIn != true) {
       return;
     }
-    if (state != AppLifecycleState.resumed || !mounted) return;
-
-    final backgroundedAt = _backgroundedAt;
-    _backgroundedAt = null;
-    if (backgroundedAt == null) return;
-
-    final routeIsCurrent = ModalRoute.of(context)?.isCurrent ?? false;
-    final recommendedTabIsActive = DefaultTabController.of(context).index == 0;
-    final scrollOffset = _scrollController.hasClients
-        ? _scrollController.offset
-        : 0.0;
-    if (shouldRefreshPersonalizedFeedOnResume(
-      backgroundDuration: DateTime.now().difference(backgroundedAt),
-      routeIsCurrent: routeIsCurrent,
-      recommendedTabIsActive: recommendedTabIsActive,
-      scrollOffset: scrollOffset,
-    )) {
-      unawaited(ref.read(personalizedFeedProvider.notifier).refreshSilently());
+    // A near-top drag is still user interaction, not a refresh opportunity.
+    if (_scrollController.hasClients &&
+        _scrollController.position.isScrollingNotifier.value) {
+      return;
     }
+    final feed = ref.read(personalizedFeedProvider);
+    if (feed.isLoading) return;
+    final now = ref.read(webSessionClockProvider)();
+    final lastAttempt = _lastAutomaticAttempt;
+    if (lastAttempt != null &&
+        !now.isBefore(lastAttempt) &&
+        now.difference(lastAttempt) < _automaticRetryInterval) {
+      return;
+    }
+    final lastSuccess = feed.lastSuccessfulRefreshAt;
+    final mayRetry = feed.error != null || feed.lastRefreshError != null;
+    if (lastSuccess == null && !mayRetry) return;
+    final age = mayRetry || lastSuccess == null
+        ? _personalizedFeedAutoRefreshAge
+        : now.difference(lastSuccess);
+    if (!shouldRefreshPersonalizedFeedOnResume(
+      backgroundDuration: age,
+      routeIsCurrent: ModalRoute.isCurrentOf(context) ?? true,
+      recommendedTabIsActive:
+          (_homeTabs?.index ?? 0) == 0 && (_homeTabs?.indexIsChanging != true),
+      scrollOffset: _scrollController.hasClients ? _scrollController.offset : 0,
+    )) {
+      return;
+    }
+    _lastAutomaticAttempt = now;
+    unawaited(ref.read(personalizedFeedProvider.notifier).refreshSilently());
   }
 
   @override
@@ -317,10 +373,11 @@ final class PersonalizedFeedState extends ConsumerState<PersonalizedFeed>
 }
 
 const _personalizedFeedAutoRefreshAge = Duration(minutes: 10);
+const _automaticRetryInterval = Duration(minutes: 1);
 const _personalizedFeedTopThreshold = 120.0;
 
 /// Automatic refresh is intentionally conservative: keep the current list
-/// while another route or tab is visible, after a short app switch, or when the
+/// while another route or tab is visible, while the data is fresh, or when the
 /// reader has scrolled far enough that replacing the feed would be disruptive.
 bool shouldRefreshPersonalizedFeedOnResume({
   required Duration backgroundDuration,

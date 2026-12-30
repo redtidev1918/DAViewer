@@ -74,6 +74,7 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
   bool _finishRequested = false;
   bool _serverConfirmedWebSession = false;
   bool _webVerificationDeadlineExceeded = false;
+  ({String app, String web})? _webAccountMismatch;
   bool _challengeBlocked = false;
 
   /// True between [_requestClose] and the single [_closeScreen] it dispatches.
@@ -121,6 +122,7 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
           _homeAccessDenied = false;
           _socialSignInRejected = false;
           _verifyingWeb = false;
+          _webAccountMismatch = null;
         });
         _closeAuthorizationPopup();
         final controller = _controller;
@@ -244,7 +246,7 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
       url.port == 443 &&
       url.userInfo.isEmpty;
 
-  void _verifyWebSession() {
+  Future<void> _verifyWebSession() async {
     final controller = _controller;
     final auth = ref.read(authControllerProvider);
     if (controller == null ||
@@ -258,7 +260,24 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
     }
     // Keep the existing OAuth identity while the same embedded profile
     // establishes the separate website session required for recommendations.
+    final mismatch = _webAccountMismatch;
+    if (mismatch != null) {
+      setState(() => _verifyingWeb = true);
+      await ref.read(webSessionControllerProvider.notifier).cookieMutations;
+      if (!_ownsController(controller)) return;
+      final current = ref.read(authControllerProvider);
+      if (_webAccountMismatch != mismatch ||
+          _serverConfirmedWebSession ||
+          !current.oauthSignedIn ||
+          current.account?.id != auth.account?.id ||
+          current.account?.username.toLowerCase() !=
+              mismatch.app.toLowerCase()) {
+        setState(() => _verifyingWeb = false);
+        return;
+      }
+    }
     setState(() {
+      _webAccountMismatch = null;
       _verifyingWeb = true;
       _homeAccessDenied = false;
       _authorizeUri = null;
@@ -271,6 +290,48 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
     _sessionObserver?.navigationStarted(loading: true);
     _sessionObserver?.restart();
     _loadUri(controller, _loginUri, source: 'web_session_login');
+  }
+
+  Future<void> _switchWebAccount() async {
+    final mismatch = _webAccountMismatch;
+    final auth = ref.read(authControllerProvider);
+    if (mismatch == null ||
+        !auth.oauthSignedIn ||
+        auth.account?.username.toLowerCase() != mismatch.app.toLowerCase() ||
+        _route?.isCurrent != true ||
+        _restartingAuthorization) {
+      return;
+    }
+    _sessionObserver?.dispose();
+    setState(() {
+      _reportSeq++;
+      _authorizeUri = null;
+      _webAccountMismatch = null;
+      _verifyingWeb = false;
+      _returningFromCallback = false;
+      _serverConfirmedWebSession = false;
+      _restartingAuthorization = true;
+    });
+    // This is an explicit user choice. Never attach the other account's
+    // cookies to the existing OAuth session or silently replace its token.
+    try {
+      await _authController.logout();
+      if (mounted && !_closed && _route?.isCurrent == true) {
+        await _retryLogin();
+      }
+    } on Object catch (error) {
+      AppLogger.instance.warning(
+        'webview',
+        'account switch failed errorType=${error.runtimeType}',
+      );
+      if (mounted && !_closed) {
+        setState(() => _failedNavigation = _retryLogin);
+      }
+    } finally {
+      if (mounted && !_closed && _restartingAuthorization) {
+        setState(() => _restartingAuthorization = false);
+      }
+    }
   }
 
   Future<bool> _openAuthorizationPopup(
@@ -508,6 +569,13 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
     AppLogger.instance.info('webview', 'manual refresh requested');
     if (_restartingAuthorization) return;
     final auth = ref.read(authControllerProvider);
+    final mismatch = _webAccountMismatch;
+    if (auth.oauthSignedIn &&
+        mismatch != null &&
+        auth.account?.username.toLowerCase() == mismatch.app.toLowerCase()) {
+      _verifyWebSession();
+      return;
+    }
     if (!auth.oauthSignedIn && auth.error != null && !auth.isLoggingIn) {
       // Expired forms and popup URLs belong to the previous PKCE request.
       // Let the new launch alone navigate or recreate the WebView.
@@ -742,9 +810,27 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
         return;
       }
       final auth = ref.read(authControllerProvider);
-      if (!auth.oauthSignedIn || auth.account == null) return;
+      final account = auth.account;
+      if (!auth.oauthSignedIn || account == null || account.username.isEmpty) {
+        return;
+      }
       final matchesOAuth =
-          auth.account!.username.toLowerCase() == username.toLowerCase();
+          account.username.toLowerCase() == username.toLowerCase();
+      bool stillOwnsReport() {
+        if (!_ownsController(controller) || seq != _reportSeq) return false;
+        final current = ref.read(authControllerProvider);
+        return current.oauthSignedIn &&
+            current.account?.id == account.id &&
+            current.account?.username.toLowerCase() ==
+                account.username.toLowerCase();
+      }
+
+      // Native WebView callbacks can report the same document more than once.
+      // Do not clear the same mismatched session again while awaiting a choice.
+      if (!matchesOAuth &&
+          _webAccountMismatch == (app: account.username, web: username)) {
+        return;
+      }
       final cookies = sessionData?.cookies;
       if (matchesOAuth &&
           (cookies == null ||
@@ -752,21 +838,47 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
         _sessionObserver?.retryEvidence();
         return;
       }
-      await ref
+      Future<void> report() => ref
           .read(webSessionControllerProvider.notifier)
           .report(
             csrf: csrf,
             username: username,
             capturedCookies: cookies,
-            isCurrent: () => _ownsController(controller) && seq == _reportSeq,
+            isCurrent: stillOwnsReport,
           );
-      if (!_ownsController(controller) ||
-          seq != _reportSeq ||
-          !shouldCloseWebLoginAfterWebSession(
-            oauthUsername: ref.read(authControllerProvider).account?.username,
-            pageUsername: username,
-            reportedUsername: ref.read(webSessionControllerProvider).username,
-          )) {
+      if (!stillOwnsReport()) return;
+      if (!matchesOAuth) {
+        // Reject the other identity immediately. Let the native cleanup queue
+        // settle behind the choice, not in front of the user's explanation.
+        final cleanup = report();
+        _sessionObserver?.dispose();
+        AppLogger.instance.info(
+          'webview',
+          'website identity does not match the authorized account',
+        );
+        setState(() {
+          _webAccountMismatch = (app: account.username, web: username);
+          _verifyingWeb = false;
+          _closeAfterReport = false;
+          _finishRequested = false;
+        });
+        try {
+          await cleanup;
+        } on Object catch (error) {
+          AppLogger.instance.warning(
+            'webview',
+            'mismatched session cleanup failed errorType=${error.runtimeType}',
+          );
+        }
+        return;
+      }
+      await report();
+      if (!stillOwnsReport()) return;
+      if (!shouldCloseWebLoginAfterWebSession(
+        oauthUsername: ref.read(authControllerProvider).account?.username,
+        pageUsername: username,
+        reportedUsername: ref.read(webSessionControllerProvider).username,
+      )) {
         return;
       }
       _serverConfirmedWebSession = true;
@@ -902,6 +1014,11 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
     final s = strings(ref.watch(appLanguageProvider));
     final theme = Theme.of(context);
     final auth = ref.watch(authControllerProvider);
+    final mismatch = _webAccountMismatch;
+    final showMismatch =
+        auth.oauthSignedIn &&
+        mismatch != null &&
+        auth.account?.username.toLowerCase() == mismatch.app.toLowerCase();
     final android = defaultTargetPlatform == TargetPlatform.android;
     final authorizationFailed = !auth.oauthSignedIn && auth.error != null;
     final supportsWebVerification =
@@ -929,7 +1046,10 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
     // recorded as signed-out.
     ref.listen<AuthState>(authControllerProvider, (previous, next) {
       if ((previous?.status != AuthStatus.signedIn ||
-              previous?.account == null) &&
+              previous?.account == null ||
+              previous?.account?.id != next.account?.id ||
+              previous?.account?.username.toLowerCase() !=
+                  next.account?.username.toLowerCase()) &&
           next.status == AuthStatus.signedIn &&
           next.account != null &&
           mounted &&
@@ -938,6 +1058,7 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
             _failedNavigation == null &&
             !_rendererGone &&
             !_environmentFailed) {
+          _webAccountMismatch = null;
           _closeAfterReport = true;
           // A signed-in page may arrive before /whoami. Its earlier report is
           // correctly rejected by the logout fence; resample the current
@@ -1036,7 +1157,30 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
                   ? s.loginAccountTimeout
                   : friendlyLoginErrorMessage(auth.error!, s),
             ),
-          if (finishing)
+          if (mismatch != null && showMismatch)
+            _VerificationHint(
+              key: const ValueKey('web-session-account-mismatch'),
+              message: s.webSessionAccountMismatch(mismatch.app, mismatch.web),
+              choices: [
+                TextButton(
+                  key: const ValueKey('web-session-retry-account'),
+                  onPressed: _verifyWebSession,
+                  child: Text(s.webSessionKeepAccount(mismatch.app)),
+                ),
+                TextButton(
+                  key: const ValueKey('web-session-switch-account'),
+                  onPressed: _switchWebAccount,
+                  child: Text(s.webSessionSwitchAccount),
+                ),
+                TextButton(
+                  key: const ValueKey('web-session-not-now'),
+                  onPressed: () =>
+                      _requestClose(reason: 'account_choice_later'),
+                  child: Text(s.webSessionNotNow),
+                ),
+              ],
+            )
+          else if (finishing)
             _VerificationHint(
               message: s.syncingAfterLogin,
               action: TextButton(
@@ -1486,36 +1630,47 @@ final class _LoginChallengeBanner extends StatelessWidget {
 }
 
 final class _VerificationHint extends StatelessWidget {
-  const _VerificationHint({super.key, required this.message, this.action});
+  const _VerificationHint({
+    super.key,
+    required this.message,
+    this.action,
+    this.choices = const [],
+  });
 
   final String message;
   final Widget? action;
+  final List<Widget> choices;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final hint = Row(
+      children: <Widget>[
+        Icon(Icons.shield_outlined, size: 16, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            message,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ),
+        ?action,
+      ],
+    );
     return Material(
       color: scheme.surfaceContainerHighest,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Row(
-          children: <Widget>[
-            Icon(
-              Icons.shield_outlined,
-              size: 16,
-              color: scheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                message,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: scheme.onSurfaceVariant),
+        child: choices.isEmpty
+            ? hint
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  hint,
+                  Wrap(children: choices),
+                ],
               ),
-            ),
-            ?action,
-          ],
-        ),
       ),
     );
   }

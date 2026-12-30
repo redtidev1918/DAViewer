@@ -515,6 +515,9 @@ final class WebSessionController extends StateNotifier<WebSessionState> {
         oauthUsername != null &&
         oauthUsername.isNotEmpty &&
         username.toLowerCase() != oauthUsername.toLowerCase()) {
+      // Revoke the in-memory candidate before native or secure-storage I/O.
+      // Home must never keep using the last candidate while this cleanup runs.
+      state = const WebSessionState(isLoggedIn: false);
       try {
         await _withNativeCookies(() async {
           if (ownsReport()) {
@@ -525,7 +528,6 @@ final class WebSessionController extends StateNotifier<WebSessionState> {
         // Best effort.
       }
       if (!ownsReport()) return;
-      state = const WebSessionState(isLoggedIn: false);
       await _store.clear(reason: 'identity_mismatch');
       return;
     }

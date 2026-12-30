@@ -251,7 +251,19 @@ final class ArtworkFeedController extends StateNotifier<ArtworkFeedState> {
   /// resumes a refresh whose failure left stale (cached) content on screen:
   /// the healthy transition is exactly the signal that the retry can now
   /// succeed. Content whose last refresh succeeded is never touched.
-  Future<void> recoverInitialPage() async {
+  Future<void>? _pendingFirstPageRecovery;
+
+  Future<void> recoverInitialPage() {
+    if (!mounted) return Future<void>.value();
+    return _pendingFirstPageRecovery ??= _recoverAfterActiveFetch()
+        .whenComplete(() => _pendingFirstPageRecovery = null);
+  }
+
+  Future<void> _recoverAfterActiveFetch() async {
+    // Verification can recover before the request using the previous
+    // credentials reports its failure. Do not lose that one recovery signal.
+    final active = _activeFirstPageFetch;
+    if (active != null) await active;
     if (!mounted || state.isLoading) return;
     final staleContent =
         state.items.isNotEmpty && state.lastRefreshError != null;

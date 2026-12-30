@@ -2,6 +2,13 @@
 
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
+
+### 2026-12-31｜账号选择和推荐自动刷新
+
+- 原 Android 日志显示 OAuth 仍有效，Google 返回的网页身份通过采样，但被宿主的同账号校验挡下。首页有发请求，拒绝跨账号会话是正确的；问题在于登录页只等超时，没有提供可恢复的账号选择。现可继续原账号、明确退出并换号、或稍后处理。同账号验证仍自动结束登录。
+- 推荐请求现在保留等待中收到的会话恢复信号。可见且停在顶部附近的推荐页会刷新过期内容；切走、正在滚动、内容还新时不刷新。没有改 DAKit 依赖、外部协议或 OAuth 的身份校验。
+- 主机测试在旧代码复现三处回归：不显示选择、丢失恢复通知、切回可见推荐页仍不刷新。当前机器未连接 Android，不把主机测试当作真机验收。入口见 [T-025](TASKS.md) 与 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md#android-account-mismatch-after-cookie-expiry)。
+
 ### 2026-12-30｜DAViewer 0.7.9 发布与核验
 
 - 作品详情的滚动续播与站内链接修复见 [#191](https://github.com/redtidev1918/DAViewer/pull/191)。先合双语说明 [#192](https://github.com/redtidev1918/DAViewer/pull/192)，再合版本 [#193](https://github.com/redtidev1918/DAViewer/pull/193)。正式产物源码为 `159eadd61d02a9cd1a8fd6bdd486986d45d94472`，DAKit 沿用 pub.dev 发布版本：`dakit_api 1.2.1`、`dakit_core 2.0.0`、`dakit_flutter 1.1.0`、`dakit_web 0.3.1`。

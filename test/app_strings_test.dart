@@ -17,6 +17,16 @@ void main() {
     }
   });
 
+  test('website account mismatch names both sides and explains recovery', () {
+    for (final language in [en, zh]) {
+      final hint = language.webSessionAccountMismatch('artist-a', 'artist-b');
+      expect(hint, contains('artist-a'));
+      expect(hint, contains('artist-b'));
+    }
+    expect(zh.webSessionKeepAccount('artist-a'), '继续用 artist-a');
+    expect(en.webSessionSwitchAccount, 'Sign out and switch');
+  });
+
   test('search history controls and confirmation are localized', () {
     expect(zh.searchHistoryCount(100), '100 条记录 · 最近搜索在前');
     expect(en.searchHistoryCount(100), '100 searches · Most recent first');
