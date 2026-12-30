@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.10](https://github.com/redtidev1918/DAViewer/compare/v0.7.9...v0.7.10) (2026-12-30)
+
+
+### Bug Fixes
+
+* recover website account and refresh Home automatically ([2a80bae](https://github.com/redtidev1918/DAViewer/commit/2a80bae817133a26d07f4506ec50f3d37e383183))
+
 ## [0.7.9](https://github.com/redtidev1918/DAViewer/compare/v0.7.8...v0.7.9) (2026-12-29)
 
 
