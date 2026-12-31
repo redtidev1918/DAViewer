@@ -1,5 +1,5 @@
 # Preserve the user's complete task attachment verbatim, including CRLF.
-docs/agent-tasks/session-recovery/SPEC.md -text whitespace=cr-at-eol
+archive/docs/agent-tasks/session-recovery/SPEC.md -text whitespace=cr-at-eol
 # Preserve the exact upstream FFmpeg license bytes on every checkout.
 licenses/FFmpeg-LGPL-2.1.txt text eol=lf
 licenses/libass-ISC.txt text eol=lf

@@ -23,4 +23,4 @@
 
 ## 已完成的历史阶段
 
-- P0 Android 会话恢复（runtime-stability Phase 1，v0.5.22 发布并核验）：已关闭并归档于 `docs/agent-tasks/session-recovery/`，勿重启（遗留验证项见 [TASKS.md](TASKS.md) T-002/T-003）。
+- P0 Android 会话恢复（runtime-stability Phase 1，v0.5.22 发布并核验）：已关闭并归档于 `archive/docs/agent-tasks/session-recovery/`，勿重启（遗留验证项见 [TASKS.md](TASKS.md) T-002/T-003）。

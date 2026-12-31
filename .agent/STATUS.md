@@ -12,7 +12,7 @@
 - **T-026 / REG-033：Google 重登后首页首刷。** v0.7.10 实机确认 Google 登录通过；首批推荐因凭据变化丢弃，切页返回后恢复。修复已随 v0.7.11 发布，仍待 Android 复验，不能代表 Facebook 或原报告人的设备已通过。
 
 - **T-016 / REG-030：Android 第三方登录白屏与 OAuth/Web Session 衔接。** 独立候选恢复了 Android 导航事件及 Google 弹窗交接，实机仍停在 DeviantArt 第三方登录的 HTTP 403。0.7.3 发布说明披露了该问题，完整 Android 登录与会话恢复验收仍待完成。版本历史与验收记录见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md)。
-- `Android Verified`（v0.5.22+ 实机回归）与 `Original Incident Verified` 仍为 PENDING：缺少对应原始保留账号设备证据，见 `docs/agent-tasks/session-recovery/STATUS.md`。
+- `Android Verified`（v0.5.22+ 实机回归）与 `Original Incident Verified` 仍为 PENDING：缺少对应原始保留账号设备证据，见 `archive/docs/agent-tasks/session-recovery/STATUS.md`。
 - 回归目录中 `Partial` 条目与其他「Evidence still required」项目待补证据（`docs/regressions/README.md`）。
 
 ## 当前工作
