@@ -1,35 +1,35 @@
 ---
 title: Login and account
-description: How to sign in, why the app sometimes asks you to sign in again, cookie import/export, and mature-content settings.
+description: DeviantArt sign-in, web session verification, session recovery, cookie management, and mature-content settings.
 ---
 
 # Login and account
 
 **Language / 语言:** [中文](/help/login-and-account.md) · English
 
-## How do I sign in?
+## Sign-in procedure {#how-do-i-sign-in}
 
-Tap **Login** in the top-right corner. Sign in on the DeviantArt page using your usual method and follow the prompts to authorize DAViewer. If Windows asks to open DA Viewer, choose **Open** to return to the original window.
+1. Select **Login** in the top-right corner of DAViewer. Sign in on the DeviantArt page and follow the authorization prompts. If Windows asks to open DA Viewer, choose **Open** to return to the app.
+2. If DeviantArt requests a CAPTCHA, follow the instructions on the page.
+3. After authorization, DAViewer opens the DeviantArt home page in the same window to check the web session required by For You. If prompted, select **Verify session** and use the account you just authorized. No app logout is required.
 
-You have five minutes to authorize the app once the login screen opens. If the request expires, tap **Refresh** in the top-right corner to start a new one.
+Complete authorization within five minutes of opening the sign-in window. If the request expires, select **Refresh** in the top-right corner to start again.
 
-After authorization, DAViewer opens the DeviantArt home page in the same window to check the web session needed for personalized recommendations. If prompted, tap **Verify session** and use the same account you just authorized. You can stay signed in to the app.
+## Empty For You feed after sign-in {#why-is-the-feed-still-empty-after-signing-in}
 
-## Why is the feed still empty after signing in?
-
-If Watching, Favourites, and notifications work but **For You** is empty, check whether your web session is verified. DAViewer checks it separately and does not fill the feed with public posts in the meantime. If the DeviantArt home page returns 403 after authorization, the app authorization may already be valid; it is the web session that still needs attention.
+For You requires separate web session verification. DAViewer does not populate this feed with public artwork while verification is pending. If the DeviantArt home page returns 403 after app authorization, the authorization may be valid while the web session remains unverified.
 
 1. Open **Settings → Login status** and check both **Recommendations & browsing** and **Watching, favourites & notifications**.
 2. If only the web session needs verification, follow the prompts in the app using the same account. If the page won't open, check [Networking and proxy](network.md).
 3. After verification, **For You** tries to load automatically. If it stays empty, pull down to try again.
 
-### What if Google sign-in returns 403?
+### Google sign-in returns 403 {#what-if-google-sign-in-returns-403}
 
-If you signed up with Google, choose Google on the DeviantArt page. If that attempt returns 403, follow any verification prompts. If you keep landing back at the sign-in form, see [DeviantArt's sign-in help](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in).
+Select Google on the DeviantArt sign-in page. If the page returns 403, follow its verification prompts. If the page repeatedly returns to the sign-in form, see [DeviantArt's sign-in help](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in).
 
-## What do the "session expired" notices mean?
+## Expired sessions {#what-do-the-session-expired-notices-mean}
 
-Two kinds, with different fixes:
+Use the recovery action shown in the notice:
 
 - **Web session expired; recommendations and other web features are limited** → tap **Sign in again** on the notice, or re-login from Settings.
 - **App authorization expired** → tap **Re-authorize** and go through sign-in once more.
