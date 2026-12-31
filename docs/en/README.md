@@ -11,18 +11,15 @@ DAViewer is a third-party DeviantArt client for Android, macOS, and Windows. See
 
 ## Help Center
 
-You don't need to set a proxy or import cookies to get started. Install DAViewer, open an artwork, and sign in when you need your own account.
-
-1. **Install the app.** Choose Android, Windows, or macOS on [Download & install](download.md). [Getting started](help/getting-started.md) shows you where to find the home feed and the bottom tabs.
-2. **Browse first.** Daily Deviations works without signing in. To look up an artwork, an artist, or a tag, open [Browsing and searching](help/browse-and-search.md).
-3. **Sign in when you want your own feed.** For You, Watching, Favourites, and notifications use your DeviantArt account. Sign in on the official page. If the app asks you to verify again, see [Login and account](help/login-and-account.md).
-4. **Keep what you like.** [Downloading artworks](help/download-artwork.md) explains the difference between the original and the displayed image. [Content filtering](content-filtering.md) shows how to hide items on this device.
-
-If a page won't open or images keep loading, start with [Networking and proxy](help/network.md). For an empty feed, updates, or other common problems, see the [FAQ](help/faq.md).
+| Topic | Documentation |
+| --- | --- |
+| Installation and interface | [Download & install](download.md) · [Getting started](help/getting-started.md) |
+| Browsing and search | [Browsing and searching](help/browse-and-search.md) |
+| Accounts and sessions | [Login and account](help/login-and-account.md) |
+| Downloads and filtering | [Downloading artworks](help/download-artwork.md) · [Content filtering](content-filtering.md) |
+| Troubleshooting | [Networking and proxy](help/network.md) · [FAQ](help/faq.md) |
 
 ## Developer docs
-
-Use these pages to find your way around the code, run tests, or prepare a release.
 
 | Task | Document | 中文 |
 | --- | --- | --- |
