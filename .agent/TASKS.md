@@ -32,7 +32,7 @@
 | T-024 | 发布 0.7.9 并核验下载 | DONE | 正式发布、三平台文件校验和及双语下载页均已验证；T-022、T-023 的 Android 实机仍待验。见 [HANDOFF](HANDOFF.md)。 |
 
 | T-025 | 账号不匹配时恢复首页推荐 | IN_PROGRESS | 网页登录明确提示两边账号并允许重新选择；同账号回归和 Android 实机证据见 [REG-030](../docs/regressions/030-android-social-login-web-session-handoff.md#android-account-mismatch-after-cookie-expiry)。 |
-| T-026 | Google 重登后首页首刷凭据竞态 | IN_PROGRESS | v0.7.10 实机首刷拿到内容后丢弃，返回首页才恢复；修复与复验见 [REG-033](../docs/regressions/033-home-first-page-credential-rotation.md)。 |
+| T-026 | Google 重登后首页首刷凭据竞态 | BLOCKED | v0.7.11 已交付修复；仅剩 Android 真机登录后停留首页的复验。见 [REG-033](../docs/regressions/033-home-first-page-credential-rotation.md)。 |
 
 ## 更新规则
 
