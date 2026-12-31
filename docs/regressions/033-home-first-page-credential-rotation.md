@@ -29,3 +29,17 @@ Google and remain on Home. A rotation may discard the first response, but
 recommendations should appear without returning to the tab or pulling down.
 Google sign-in was observed on the original v0.7.10 run; Facebook and the patched
 Android build have not been re-tested. This is not closure evidence for #156.
+
+## Release verification
+
+**Release Verified.** [v0.7.11](https://github.com/redtidev1918/DAViewer/releases/tag/v0.7.11)
+was published as a stable release from source `e269a5c65b9db2f142417fcbe2ac6266c6bdb3c5`.
+[Release run 52930028298](https://github.com/redtidev1918/DAViewer/actions/runs/52930028298)
+built Android, Windows, and the unsigned macOS preview. All three public downloads
+matched both SHA256SUMS and RELEASE-METADATA.json. The [Chinese download page](https://redtidev1918.github.io/DAViewer/download)
+and [English download page](https://redtidev1918.github.io/DAViewer/en/download) each linked all three v0.7.11 packages.
+
+The fix in [PR #197](https://github.com/redtidev1918/DAViewer/pull/197) passed formatting, analysis,
+721 local app tests, CI, and the SDK candidate checks. SDK dependencies remained
+`dakit_api 1.2.1`, `dakit_core 2.0.0`, `dakit_web 0.3.1`, and `dakit_flutter 1.1.0`.
+**Android Verified** and **Original Incident Verified** remain pending for this patch.

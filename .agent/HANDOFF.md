@@ -3,6 +3,10 @@
 > 每次 Coding Agent 会话结束时在顶部追加一节，只记本会话发生的事实与下一步入口。跨会话状态在 [STATUS.md](STATUS.md)，任务在 [TASKS.md](TASKS.md)。
 
 
+### 2026-12-31｜DAViewer 0.7.11 发布与核验
+
+- 已发布首页首刷修复；构建、回读和未验项记录在 [REG-033](../docs/regressions/033-home-first-page-credential-rotation.md#release-verification)。
+
 ### 2026-12-31｜Google 重登后的推荐首页首刷
 
 - v0.7.10 Android 回执确认 Google 回调、账号载入和网页同账号验证完成。第一次推荐请求在 Cookie 变化后被拒，切回首页才加载成功；这是登录之后的独立问题。
