@@ -37,6 +37,7 @@ machine cannot produce the required evidence.
 | R27 | Android third-party sign-in, OAuth→Web Session handoff, and first personalized-feed request | Partial | The host suite reproduces duplicate home navigation and stale callback selection on the baseline. Real-device rendering and first-visit session recovery are tracked in [REG-030](030-android-social-login-web-session-handoff.md). |
 | R28 | Windows WebView2 proxy startup and OAuth return to the original window | Partial | [REG-031](031-windows-login.md) covers native WebView2 and app_links probes, widget tests and pending packaged sign-in checks. |
 | R29 | Windows video playback and recovery after initialization fails | Partial | [REG-032](032-windows-video-playback.md) covers the widget regression and Windows candidate playback. |
+| R30 | First page retries after a verified cookie rotation | Partial | [REG-033](033-home-first-page-credential-rotation.md); patched Android run pending. |
 
 ## Evidence still required before calling the architecture closed
 

@@ -202,6 +202,7 @@ final personalizedFeedProvider = StateNotifierProvider<ArtworkFeedController, Ar
         );
         trace('queued');
         var generation = ref.read(webSessionStatusProvider.notifier).generation;
+        var transportAttempt = 1;
         var page = await _tryFetchRfy(
           dio,
           csrf,
@@ -257,7 +258,7 @@ final personalizedFeedProvider = StateNotifierProvider<ArtworkFeedController, Ar
             request,
             requestId: requestId,
             cancelToken: token,
-            attempt: 2,
+            attempt: ++transportAttempt,
             trace: trace,
           );
         }
@@ -279,38 +280,98 @@ final personalizedFeedProvider = StateNotifierProvider<ArtworkFeedController, Ar
           );
         }
 
-        // A verdict may change while the feed is in flight. Do not commit
-        // generic results after expiry or a switch to a different account.
-        final currentHeader = await webSession.cookieHeader();
-        final credentialsUnchanged = currentHeader == cookieHeader;
-        // A rotation is adoptable only when the verdict chain has confirmed
-        // exactly the current credential set (probe/login verification).
-        // Unverified rotations (restore, unexpected store changes) keep the
-        // conservative `credentials_changed` rejection (review R2, REG-024).
-        final rotationVerified =
-            !credentialsUnchanged &&
+        // Recheck ownership after every response, before touching either cache.
+        var currentHeader = await webSession.cookieHeader();
+        bool rotationVerified() =>
+            currentHeader != cookieHeader &&
             cookieHeaderFingerprint(currentHeader) ==
                 statusOwner.verifiedCredentialFingerprint;
-        final suspectedGroup = rfyCursorSignalsGenericFallback(page.nextCursor);
-        final discardReason = personalizedResultDiscardReason(
-          mounted: ref.mounted,
-          sameAccount:
-              ref.mounted &&
+
+        String? resultDiscardReason() =>
+            ownershipLost() ??
+            personalizedResultDiscardReason(
+              mounted: ref.mounted,
+              sameAccount:
+                  ref.mounted &&
+                  ref.read(webSessionControllerProvider).username ==
+                      webSessionState.username,
+              sameEpoch: epoch == statusOwner.accountEpoch,
+              sameRequest: revision == requestRevision,
+              healthy:
+                  ref.mounted && ref.read(webSessionStatusProvider).isHealthy,
+              sameGeneration: generation == statusOwner.generation,
+              sameCredentials:
+                  currentHeader == cookieHeader || rotationVerified(),
+              generic: false,
+            );
+
+        var finalDiscardReason = resultDiscardReason();
+        if (finalDiscardReason == 'credentials_changed' &&
+            request.cursor == null &&
+            transportAttempt == 1) {
+          // Login can finish while Android is still updating its Cookie store.
+          // Discard the old payload; only the verdict chain can bless its
+          // replacement. Share the existing one-retry transport budget.
+          trace('retrying', 'transportReason=credentials_changed');
+          await statusOwner.check(force: true, source: 'rfy-cookie-rotation');
+          requireOwnership();
+          final verifiedHeader = await webSession.cookieHeader();
+          requireOwnership();
+          final verifiedCsrf = ref.read(webSessionControllerProvider).csrf;
+          if (generation == statusOwner.generation &&
+              ref.read(webSessionStatusProvider).isHealthy &&
               ref.read(webSessionControllerProvider).username ==
-                  webSessionState.username,
-          sameEpoch: epoch == statusOwner.accountEpoch,
-          sameRequest: revision == requestRevision,
-          healthy: ref.mounted && ref.read(webSessionStatusProvider).isHealthy,
-          sameGeneration: generation == statusOwner.generation,
-          sameCredentials: credentialsUnchanged || rotationVerified,
-          generic: false,
-        );
-        final finalDiscardReason = ownershipLost() ?? discardReason;
+                  webSessionState.username &&
+              verifiedCsrf.isNotEmpty &&
+              verifiedHeader.isNotEmpty &&
+              cookieHeaderFingerprint(verifiedHeader) ==
+                  statusOwner.verifiedCredentialFingerprint) {
+            csrf = verifiedCsrf;
+            cookieHeader = verifiedHeader;
+            recoveryId = statusOwner.recoveryId;
+            credentialRevision = statusOwner.observeCredentials(
+              cookieHeader: cookieHeader,
+              csrf: csrf,
+            );
+            final replacement = await _tryFetchRfy(
+              dio,
+              csrf,
+              cookieHeader,
+              request,
+              requestId: requestId,
+              cancelToken: token,
+              attempt: ++transportAttempt,
+              trace: trace,
+            );
+            requireOwnership();
+            if (replacement == null) {
+              throw const DAKitException(
+                kind: DAKitFailureKind.network,
+                code: 'rfy.feed.unavailable',
+                message: 'Recommendations are temporarily unavailable.',
+              );
+            }
+            page = replacement;
+            currentHeader = await webSession.cookieHeader();
+            // This repair must not adopt a result after any further change.
+            finalDiscardReason =
+                ownershipLost() ??
+                (generation != statusOwner.generation
+                    ? 'session_superseded'
+                    : currentHeader != cookieHeader ||
+                          (ref.mounted &&
+                              ref.read(webSessionControllerProvider).csrf !=
+                                  csrf)
+                    ? 'credentials_changed'
+                    : resultDiscardReason());
+          }
+        }
+        final suspectedGroup = rfyCursorSignalsGenericFallback(page.nextCursor);
         if (finalDiscardReason != null &&
             finalDiscardReason != 'generic_fallback') {
           trace(
             'discarded',
-            'discardReason=$finalDiscardReason credentialsChanged=${!credentialsUnchanged} rotationVerified=$rotationVerified',
+            'discardReason=$finalDiscardReason credentialsChanged=${currentHeader != cookieHeader} rotationVerified=${rotationVerified()}',
           );
           throw const DAKitException(
             kind: DAKitFailureKind.network,
