@@ -1205,11 +1205,7 @@ final class _WebLoginScreenState extends ConsumerState<WebLoginScreen> {
           else if (_socialSignInRejected)
             _LoginErrorBanner(message: s.socialSignInRejected)
           else if (!auth.oauthSignedIn && !authorizationFailed)
-            _VerificationHint(
-              message: supportsWebVerification
-                  ? s.googleLoginWarning
-                  : s.verificationHint,
-            ),
+            _VerificationHint(message: s.verificationHint),
           Expanded(
             // Keep recovery controls reachable even over a stalled popup.
             child: _withAuthorizationPopup(

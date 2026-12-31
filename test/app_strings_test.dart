@@ -5,14 +5,13 @@ void main() {
   const en = AppStrings.en;
   const zh = AppStrings.zh;
 
-  test('Google sign-in warning keeps the original sign-up method', () {
-    expect(zh.googleLoginWarning, contains('注册时'));
-    expect(en.googleLoginWarning, contains('signed up'));
-    expect(zh.googleLoginWarning, contains('Google'));
-    expect(en.googleLoginWarning, contains('Google'));
+  test('sign-in errors stay separate from the default guidance', () {
+    expect(zh.socialSignInRejected, contains('注册时'));
+    expect(en.socialSignInRejected, contains('signed up'));
     for (final language in [en, zh]) {
-      expect(language.googleLoginWarning, contains('403'));
+      expect(language.socialSignInRejected, contains('403'));
       expect(language.recommendationsHomeDenied, contains('403'));
+      expect(language.verificationHint, isNot(contains('403')));
       expect(language.verifyWebSessionHint, isNot(contains('403')));
     }
   });

@@ -196,9 +196,6 @@ final class AppStrings {
   String get loginWebView2Unavailable => _lang == AppLanguage.zh
       ? '无法启动 WebView2 登录窗口。请点击右上角的刷新按钮重试。如果仍无法打开，请重启 DAViewer。'
       : 'WebView2 could not start the sign-in window. Use Refresh at the top right to try again. If the problem persists, restart DAViewer.';
-  String get googleLoginWarning => _lang == AppLanguage.zh
-      ? 'Google 登录可能失败或遇到 403。请使用注册时的登录方式，并按页面提示完成验证。'
-      : 'Google sign-in may fail or return 403. Use the method you signed up with and follow the page prompts.';
   String get recommendationsHomeDenied => _lang == AppLanguage.zh
       ? 'DeviantArt 首页拒绝访问（403）。请在应用内验证同一账号，以使用个性化推荐。'
       : 'DeviantArt denied access to the homepage (403). Verify the same account in the app for personalized recommendations.';
