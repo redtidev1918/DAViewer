@@ -15,10 +15,6 @@ description: 怎么登录、为什么会提示登录失效、如何重新登录�
 
 授权后，DAViewer 会在同一个窗口打开 DeviantArt 首页，检查个性化推荐所需的网页登录状态。如果提示 **验证网页会话**，请用刚才授权的同一个账号完成验证，无需退出登录。
 
-### 用 Google 登录时遇到 403 怎么办？
-
-用 Google 注册的账号，在 DeviantArt 页面选 Google 就行。如果这一次登录确实出现 403，先按页面提示完成验证。若页面反复跳回登录表单，请查看 [DeviantArt 登录帮助](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in)。
-
 ## 登录成功后，推荐页面为什么还是空白？
 
 关注、收藏和通知能用，但「推荐」一直没内容？先看网站登录是否也完成了。「推荐」要单独确认网页会话，DAViewer 不会用公开内容填充这个页面。 如果授权过后是 DeviantArt 首页报 403，应用授权可能已经成功，未通过的是网站这一步。
@@ -26,6 +22,10 @@ description: 怎么登录、为什么会提示登录失效、如何重新登录�
 1. 打开 **设置 → 登录状态**，查看「推荐与内容浏览」和「关注、收藏与通知」的检查结果。
 2. 如果只有网页会话需要验证，按提示用同一账号在应用内完成验证。若页面打不开，请检查[网络与代理](network.md)。
 3. 验证完成后，「推荐」会尝试自动加载。如果页面还是空的，再下拉重试。
+
+### 用 Google 登录时遇到 403 怎么办？
+
+用 Google 注册的账号，在 DeviantArt 页面选 Google 就行。如果这一次登录确实出现 403，先按页面提示完成验证。若页面反复跳回登录表单，请查看 [DeviantArt 登录帮助](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in)。
 
 ## 「登录失效」提示是什么意思？
 

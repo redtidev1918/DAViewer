@@ -25,6 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run docs:build
+      - run: python3 docs/.vitepress/check-language-links.py
       - name: Checkout the pinned docsite generator
         uses: actions/checkout@v7
         with:

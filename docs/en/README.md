@@ -5,23 +5,20 @@ description: The DAViewer Help Center — install, sign in, proxy, search and fa
 
 # DAViewer documentation
 
-**Language / 语言:** [中文](/README.md) · English
+**Language / 语言:** [中文](/) · English
 
 DAViewer is a third-party DeviantArt client for Android, macOS, and Windows. See the [README](https://github.com/redtidev1918/DAViewer/blob/main/README.en.md) for an overview and screenshots.
 
 ## Help Center
 
-New to DAViewer? Start with installation and the getting-started guide. If the app is already installed, look up what you want to do below.
+You don't need to set a proxy or import cookies to get started. Install DAViewer, open an artwork, and sign in when you need your own account.
 
-| I want to… | Page |
-| --- | --- |
-| Install or update the app | [Download & install](download.md) · [Getting started](help/getting-started.md) |
-| Sign in, or fix sign-in problems | [Login and account](help/login-and-account.md) |
-| Set up a proxy, or fix connectivity | [Networking and proxy](help/network.md) |
-| Search, favourite, browse history | [Browsing and searching](help/browse-and-search.md) |
-| Download artwork originals | [Downloading artworks](help/download-artwork.md) |
-| Hide AI works, tags, or artists | [Content filtering](content-filtering.md) |
-| Troubleshoot sign-in, image loading, or updates | [FAQ](help/faq.md) |
+1. **Install the app.** Choose Android, Windows, or macOS on [Download & install](download.md). [Getting started](help/getting-started.md) shows you where to find the home feed and the bottom tabs.
+2. **Browse first.** Daily Deviations works without signing in. To look up an artwork, an artist, or a tag, open [Browsing and searching](help/browse-and-search.md).
+3. **Sign in when you want your own feed.** For You, Watching, Favourites, and notifications use your DeviantArt account. Sign in on the official page. If the app asks you to verify again, see [Login and account](help/login-and-account.md).
+4. **Keep what you like.** [Downloading artworks](help/download-artwork.md) explains the difference between the original and the displayed image. [Content filtering](content-filtering.md) shows how to hide items on this device.
+
+If a page won't open or images keep loading, start with [Networking and proxy](help/network.md). For an empty feed, updates, or other common problems, see the [FAQ](help/faq.md).
 
 ## Developer docs
 

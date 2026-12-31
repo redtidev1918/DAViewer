@@ -1,0 +1,6 @@
+/* The stock locale entries guess at counterparts that may not exist. */
+.VPNavBarTranslations,
+.VPNavBarExtra .translations,
+.VPNavScreenTranslations {
+  display: none !important;
+}

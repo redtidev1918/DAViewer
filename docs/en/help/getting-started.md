@@ -17,7 +17,7 @@ Pick your platform (Android / Windows / macOS) on the [Download page](/en/downlo
 
 ## 2. Sign in to DeviantArt
 
-Tap **Login** in the top-right corner of the home screen.
+You can skip this step and open **Daily Deviations** first. To use your own recommendations, follows, favourites, or notifications, tap **Login** in the top-right corner.
 
 - DAViewer opens the official DeviantArt sign-in page inside the app. Sign in, register, or use any provider the page offers (Google, Apple, …).
 - If DeviantArt asks you to complete a CAPTCHA, follow the instructions on the page.

@@ -6,36 +6,46 @@ export default {
       "text": "使用帮助",
       "items": [
         {
-          "text": "快速上手",
-          "link": "/help/getting-started"
+          "text": "开始使用",
+          "items": [
+            {
+              "text": "快速上手",
+              "link": "/help/getting-started"
+            },
+            {
+              "text": "下载与安装",
+              "link": "/download"
+            },
+            {
+              "text": "浏览与搜索",
+              "link": "/help/browse-and-search"
+            },
+            {
+              "text": "登录与账号",
+              "link": "/help/login-and-account"
+            },
+            {
+              "text": "下载与保存",
+              "link": "/help/download-artwork"
+            },
+            {
+              "text": "内容屏蔽",
+              "link": "/content-filtering"
+            }
+          ]
         },
         {
-          "text": "下载与安装",
-          "link": "/download"
-        },
-        {
-          "text": "登录与账号",
-          "link": "/help/login-and-account"
-        },
-        {
-          "text": "网络与代理",
-          "link": "/help/network"
-        },
-        {
-          "text": "浏览与搜索",
-          "link": "/help/browse-and-search"
-        },
-        {
-          "text": "下载与保存",
-          "link": "/help/download-artwork"
-        },
-        {
-          "text": "内容屏蔽",
-          "link": "/content-filtering"
-        },
-        {
-          "text": "常见问题",
-          "link": "/help/faq"
+          "text": "遇到问题",
+          "items": [
+            {
+              "text": "网络与代理",
+              "link": "/help/network"
+            },
+            {
+              "text": "常见问题",
+              "link": "/help/faq"
+            }
+          ]
         }
       ]
     },
@@ -112,36 +122,46 @@ export default {
       "text": "Help Center",
       "items": [
         {
-          "text": "Getting started",
-          "link": "/en/help/getting-started"
+          "text": "Start here",
+          "items": [
+            {
+              "text": "Getting started",
+              "link": "/en/help/getting-started"
+            },
+            {
+              "text": "Download & install",
+              "link": "/en/download"
+            },
+            {
+              "text": "Browsing and searching",
+              "link": "/en/help/browse-and-search"
+            },
+            {
+              "text": "Login and account",
+              "link": "/en/help/login-and-account"
+            },
+            {
+              "text": "Downloading artworks",
+              "link": "/en/help/download-artwork"
+            },
+            {
+              "text": "Content filtering",
+              "link": "/en/content-filtering"
+            }
+          ]
         },
         {
-          "text": "Download & install",
-          "link": "/en/download"
-        },
-        {
-          "text": "Login and account",
-          "link": "/en/help/login-and-account"
-        },
-        {
-          "text": "Networking and proxy",
-          "link": "/en/help/network"
-        },
-        {
-          "text": "Browsing and searching",
-          "link": "/en/help/browse-and-search"
-        },
-        {
-          "text": "Downloading artworks",
-          "link": "/en/help/download-artwork"
-        },
-        {
-          "text": "Content filtering",
-          "link": "/en/content-filtering"
-        },
-        {
-          "text": "FAQ",
-          "link": "/en/help/faq"
+          "text": "Solve a problem",
+          "items": [
+            {
+              "text": "Networking and proxy",
+              "link": "/en/help/network"
+            },
+            {
+              "text": "FAQ",
+              "link": "/en/help/faq"
+            }
+          ]
         }
       ]
     },
