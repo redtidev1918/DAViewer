@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.11](https://github.com/redtidev1918/DAViewer/compare/v0.7.10...v0.7.11) (2026-12-31)
+
+
+### Bug Fixes
+
+* retry Home first page after verified cookie rotation ([4d4e06f](https://github.com/redtidev1918/DAViewer/commit/4d4e06f6a22ef6ad3ec303776068b106d5794daa))
+
 ## [0.7.10](https://github.com/redtidev1918/DAViewer/compare/v0.7.9...v0.7.10) (2026-12-30)
 
 

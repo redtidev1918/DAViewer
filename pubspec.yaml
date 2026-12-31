@@ -1,7 +1,7 @@
 name: daviewer
 description: "DAViewer — an open-source third-party DeviantArt client built on DAKit."
 publish_to: 'none'
-version: 0.7.10+3003
+version: 0.7.11+3004
 
 environment:
   sdk: ^3.13.1
