@@ -1,8 +1,8 @@
 # REG-024: 运行期会话误判与分页跳登录（v0.5.17 后续）
 
 日期：2026-10-14。分支：`codex/runtime-session-stability`（基线 main `5257454`，
-v0.5.17）。任务书：`docs/agent-tasks/session-recovery/RUNTIME-STABILITY-SPEC.md`。
-完整因果路径审计：`docs/agent-tasks/session-recovery/audits/runtime-session-causal-paths.md`。
+v0.5.17）。[当时的任务书](https://github.com/redtidev1918/DAViewer/blob/3bc2c95c1edf7def43a9dc9a7083955141c106de/docs/agent-tasks/session-recovery/RUNTIME-STABILITY-SPEC.md)。
+[当时的因果路径审计](https://github.com/redtidev1918/DAViewer/blob/3bc2c95c1edf7def43a9dc9a7083955141c106de/docs/agent-tasks/session-recovery/audits/runtime-session-causal-paths.md)。
 
 ## 现象
 

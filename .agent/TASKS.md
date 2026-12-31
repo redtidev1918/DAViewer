@@ -5,7 +5,7 @@
 | Id | 任务 | 状态 | 说明 / 入口 |
 | --- | --- | --- | --- |
 | T-001 | Agent 工程治理体系落地 | DONE | PR #142 已合并（main `ea7a2fe`，squash）；PR CI 全绿，main 上 Release 运行成功且 build/finalize 跳过（release-please 正确忽略纯 `docs:` 提交），Pages 已部署。 |
-| T-002 | Android Verified 实机证据（v0.5.22+） | BLOCKED | 缺真实保留账号设备；解锁条件：用户提供设备日志。按 `docs/agent-tasks/session-recovery/STATUS.md` 顶部要求补验。 |
+| T-002 | Android Verified 实机证据（v0.5.22+） | BLOCKED | 缺真实保留账号设备；解锁条件：用户提供设备日志。按 `archive/docs/agent-tasks/session-recovery/STATUS.md` 顶部要求补验。 |
 | T-003 | Original Incident Verified 证据 | BLOCKED | 原始故障链的保留账号复验；解锁条件同 T-002。 |
 | T-004 | 回归目录 Partial 项补证据 | DEFERRED | R1 / R3 / R7 / R17 / R22 / R23 及 `docs/regressions/README.md` 的设备证据清单；随相关功能开发顺带补，不单独立项。 |
 | T-005 | VitePress 文档站迁移试点 | DONE | 迁移经 `3b202a5` 合并，PR #144（`8d8cb60`）修复截图布局，Pages 已上线；纯 `docs:` 提交未触发客户端发布。 |
@@ -38,7 +38,7 @@
 
 - 新任务先入表再动手；`BLOCKED` 必须写原因与解锁条件。
 - `DONE` 需要证据（PR、release、测试日志链接）；证据不足只能保持 `IN_PROGRESS`。
-- 已归档的大任务不回填本表（完整历史在 `docs/agent-tasks/`）。
+- 已归档的大任务不回填本表（完整历史在 `archive/docs/agent-tasks/`）。
 
 | T-009 | SDK candidate 信任边界及 Dependabot CI 恢复 | IN_PROGRESS | scripts/test-sdk-trust.py；远端 CI 待验收 |
 

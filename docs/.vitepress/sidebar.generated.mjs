@@ -66,6 +66,10 @@ export default {
             {
               "text": "网页会话与提醒",
               "link": "/architecture/web-session-and-notices"
+            },
+            {
+              "text": "仓库请求契约（英文）",
+              "link": "/en/architecture/repository-contract"
             }
           ]
         },
@@ -92,27 +96,6 @@ export default {
         {
           "text": "回归目录",
           "link": "/regressions/README"
-        },
-        {
-          "text": "架构审计记录",
-          "items": [
-            {
-              "text": "Cookie 生命周期（英文）",
-              "link": "/en/architecture/cookie-lifecycle"
-            },
-            {
-              "text": "数据生命周期（英文）",
-              "link": "/en/architecture/data-lifecycle-audit"
-            },
-            {
-              "text": "生命周期迁移（英文）",
-              "link": "/en/architecture/lifecycle-migration"
-            },
-            {
-              "text": "仓库请求契约（英文）",
-              "link": "/en/architecture/repository-contract"
-            }
-          ]
         }
       ]
     }
@@ -182,6 +165,10 @@ export default {
             {
               "text": "Web session & notices",
               "link": "/en/architecture/web-session-and-notices"
+            },
+            {
+              "text": "Repository contract",
+              "link": "/en/architecture/repository-contract"
             }
           ]
         },
@@ -208,27 +195,6 @@ export default {
         {
           "text": "Regression catalog (English index; Chinese records)",
           "link": "/regressions/README"
-        },
-        {
-          "text": "Architecture audits",
-          "items": [
-            {
-              "text": "Cookie lifecycle",
-              "link": "/en/architecture/cookie-lifecycle"
-            },
-            {
-              "text": "Data lifecycle",
-              "link": "/en/architecture/data-lifecycle-audit"
-            },
-            {
-              "text": "Lifecycle migration",
-              "link": "/en/architecture/lifecycle-migration"
-            },
-            {
-              "text": "Repository contract",
-              "link": "/en/architecture/repository-contract"
-            }
-          ]
         }
       ]
     }

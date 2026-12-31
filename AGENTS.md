@@ -26,7 +26,7 @@ DAViewer is a third-party DeviantArt client (Flutter; Android, macOS, Windows) b
 | Release acceptance criteria | `docs/release-gate.md` |
 | Test rules | `docs/TESTING.md` |
 | Build and release operations | `docs/build.md`, `.agents/skills/release/SKILL.md` |
-| Archived agent tasks | `docs/agent-tasks/` |
+| Archived agent tasks | `archive/docs/agent-tasks/` |
 
 Never copy a fact into a second file when its authority lives elsewhere — link it instead.
 
@@ -65,7 +65,7 @@ succeeded, home feed never loaded, v0.5.14).
 ### Archived P0 task (closed 2026-10-16)
 
 The Android personalized-feed session recovery / RFY request-ownership task is
-complete and archived under `docs/agent-tasks/session-recovery/`; the final
+complete and archived under `archive/docs/agent-tasks/session-recovery/`; the final
 state and full history are in its STATUS.md. Do not restart completed work or
 apply the retained old stash (`backup-local-edits-before-update-2026-10-12`).
 Two evidence conclusions remain PENDING for lack of real retained-account

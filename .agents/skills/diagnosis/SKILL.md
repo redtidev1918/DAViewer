@@ -42,6 +42,6 @@ description: DAViewer 登录、网页会话、网络代理与 DAKit 协议故障
 ## 升级路径
 
 - 代码级根因确认后写回归记录（`docs/regressions/`，沿用编号递增），注明证据边界。
-- 会话恢复类历史故障先查 `docs/agent-tasks/session-recovery/`（已归档收尾，勿重启已收尾工作）。
+- 会话恢复类历史故障先查 `archive/docs/agent-tasks/session-recovery/`（已归档收尾，勿重启已收尾工作）。
 - 协议解析问题在 DAKit `dakit_web` 修；修复前必须先取得真实抓取样本（AGENTS.md 永久规则）。
 - 长期有效的结论沉淀到 `.agent/LESSONS.md`，详细经过留在归档。

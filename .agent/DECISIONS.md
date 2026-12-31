@@ -32,7 +32,7 @@
 
 ## D-0008 `.agent/` 工程体系与权威划分（2026-10-26，Accepted）
 
-任务进度权威是 `.agent/TASKS.md`，工程状态摘要是 `.agent/STATUS.md`，单会话交接是 `.agent/HANDOFF.md`；GitHub issues 管用户可见跟踪，CI/Release 事实以平台为准；历史任务完整档案在 `docs/agent-tasks/`，`.agent/` 只引用不复制。来源：`AGENTS.md` 文档权威表。
+任务进度权威是 `.agent/TASKS.md`，工程状态摘要是 `.agent/STATUS.md`，单会话交接是 `.agent/HANDOFF.md`；GitHub issues 管用户可见跟踪，CI/Release 事实以平台为准；历史任务完整档案在 `archive/docs/agent-tasks/`，`.agent/` 只引用不复制。来源：`AGENTS.md` 文档权威表。
 
 ## D-0009 纯文档变更不触发客户端发版（2026-10-26，Accepted）
 
