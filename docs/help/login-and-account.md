@@ -9,7 +9,7 @@ description: 怎么登录、为什么会提示登录失效、如何重新登录�
 
 ## 怎么登录？
 
-点右上角的 **登录**，在 DAViewer 内打开的 DeviantArt 官方页面完成登录和授权。请保留登录页，按提示完成人机验证。Windows 如果提示「打开 DA Viewer」，选「打开」回到原窗口。
+在 DAViewer 右上角点 **登录**。应用会打开 DeviantArt 的登录页，请用你平时用的方式登录，并按页面提示完成授权。如果 Windows 询问是否「打开 DA Viewer」，点「打开」回到原窗口。
 
 登录页打开后，授权时限为 5 分钟。超时后请点右上角的 **刷新**，重新发起授权。
 
@@ -17,15 +17,15 @@ description: 怎么登录、为什么会提示登录失效、如何重新登录�
 
 ### 用 Google 登录时遇到 403 怎么办？
 
-用 Google 注册的账号请在 DeviantArt 页面继续选择 Google。Google 登录仍可能遇到 403。按页面提示完成验证，若反复回到登录表单，可查看 [DeviantArt 登录帮助](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in)。
+用 Google 注册的账号，在 DeviantArt 页面选 Google 就行。如果这一次登录确实出现 403，先按页面提示完成验证。若页面反复跳回登录表单，请查看 [DeviantArt 登录帮助](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in)。
 
 ## 登录成功后，推荐页面为什么还是空白？
 
-应用授权和网页登录状态分别验证。即使授权已成功，DeviantArt 首页也可能返回 403。此时「推荐」所需的会话尚未确认，应用不会用公开内容代替个性化推荐。
+关注、收藏和通知能用，但「推荐」一直没内容？先看网站登录是否也完成了。「推荐」要单独确认网页会话，DAViewer 不会用公开内容填充这个页面。 如果授权过后是 DeviantArt 首页报 403，应用授权可能已经成功，未通过的是网站这一步。
 
 1. 打开 **设置 → 登录状态**，查看「推荐与内容浏览」和「关注、收藏与通知」的检查结果。
 2. 如果只有网页会话需要验证，按提示用同一账号在应用内完成验证。若页面打不开，请检查[网络与代理](network.md)。
-3. 验证完成后，回到「推荐」下拉刷新。
+3. 验证完成后，「推荐」会尝试自动加载。如果页面还是空的，再下拉重试。
 
 ## 「登录失效」提示是什么意思？
 
@@ -43,7 +43,7 @@ DAViewer 可能弹两种提示，处理方式不同：
 
 ## 查看、导出与导入 Cookie
 
-Cookie 是什么？可以理解为「网站的登录凭证」，DAViewer 用它来代表你访问 DeviantArt 网页功能。入口在 **设置 → 账号 Cookie**：
+Cookie 是 DeviantArt 网页用来识别账号的登录凭证。要查看或导入，请打开 **设置 → 账号 Cookie**。不要把这些凭证贴到公开的故障报告里。
 
 - **查看/复制**：页面会显示当前 Cookie（JSON 格式），点「复制 Cookie（JSON）」复制到剪贴板，可保存备用。
 - **导入**：点「导入 Cookie」，支持三种格式——应用导出的 JSON、浏览器扩展导出的 Cookie 数组、`name=value; name=value` 形式的请求头文本。
@@ -55,4 +55,4 @@ DAViewer 不单独控制成人内容，直接使用你 DeviantArt 账号的偏�
 
 ## 技术细节
 
-登录与会话恢复的完整机制（错误策略、恢复事务、冷启动契约）见[认证与会话恢复](/authentication.md)——普通使用不需要阅读它。
+如果你在开发或排查登录代码，见[认证与会话恢复](/authentication.md)。

@@ -35,7 +35,7 @@ The **Downloads** tab in the bottom navigation manages all tasks:
 
 ## Where are the files?
 
-Completed downloads are moved to your **system's public Downloads folder** — the same one you see in Finder or your file manager.
+Look for completed files in the public **Downloads** folder in Finder or your file manager.
 
 - On Android, "Stored in the app" means the system didn't grant the public folder; the file lives in the app's private storage and is reachable via the system Files app or a USB connection.
 - Failed or paused tasks stay in the app and resume later.

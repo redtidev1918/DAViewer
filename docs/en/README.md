@@ -11,7 +11,7 @@ DAViewer is a third-party DeviantArt client for Android, macOS, and Windows. See
 
 ## Help Center
 
-Everything you need to install, use, and troubleshoot DAViewer — organized by what you want to do:
+New to DAViewer? Start with installation and the getting-started guide. If the app is already installed, look up what you want to do below.
 
 | I want to… | Page |
 | --- | --- |
@@ -21,11 +21,11 @@ Everything you need to install, use, and troubleshoot DAViewer — organized by 
 | Search, favourite, browse history | [Browsing and searching](help/browse-and-search.md) |
 | Download artwork originals | [Downloading artworks](help/download-artwork.md) |
 | Hide AI works, tags, or artists | [Content filtering](content-filtering.md) |
-| Quickly fix common problems | [FAQ](help/faq.md) |
+| Troubleshoot sign-in, image loading, or updates | [FAQ](help/faq.md) |
 
 ## Developer docs
 
-Architecture, build, testing, and release maintenance — for contributors and maintainers:
+Use these pages to find your way around the code, run tests, or prepare a release.
 
 | Task | Document | 中文 |
 | --- | --- | --- |

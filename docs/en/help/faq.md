@@ -13,11 +13,11 @@ Close and reopen it. If it persists, check the proxy in **Settings → Proxy** a
 
 ## The page asks for a CAPTCHA or account confirmation
 
-That's DeviantArt's own security check. Complete it on the page — the app waits and nothing is interrupted.
+Follow the instructions on the DeviantArt page and keep the sign-in window open.
 
 ## "Recommendations need recovery", but Daily Deviations work
 
-Recommendations depend on the website session; Daily Deviations don't. Follow the notice to sign in again — details in [Login and account](login-and-account.md).
+Daily Deviations does not need an account. If **For You** needs verification, follow the prompt using the same account. See [Login and account](login-and-account.md).
 
 ## Mature content is hidden or blurred
 
@@ -25,7 +25,7 @@ DAViewer follows your DeviantArt account preferences; there is no in-app overrid
 
 ## macOS asks for Keychain permission
 
-Click "Allow" — DAViewer stores your credentials in the system keychain. Choose "Always Allow" to stop being asked every time. This is macOS's normal security mechanism, not a fault.
+DAViewer stores sign-in credentials in the macOS keychain. Choose “Allow” when macOS asks, or “Always Allow” if you do not want to confirm each time.
 
 ## I want to switch accounts
 

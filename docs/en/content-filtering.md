@@ -13,7 +13,7 @@ Rules are local to this device and do not change DeviantArt follows, favourites 
 
 Tags and usernames match exactly, ignoring case. AI filtering uses only `isAiGenerated`, never tag guesses or the separate NoAI training permission. Missing tags/AI flags cannot be identified; old caches need a refresh to acquire missing flags. The recommendation cache retains observed AI flags.
 
-Filtering preserves original pagination cursors. A fully hidden page offers “Load more artworks”. Removing a rule immediately restores already-loaded items.
+If a filter hides everything on one page, choose “Load more artworks” to continue from the same place. Remove a rule to show items that are already loaded.
 
 ## Implementation and validation
 

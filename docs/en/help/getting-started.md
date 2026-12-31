@@ -1,6 +1,6 @@
 ---
 title: Getting started
-description: From installing and signing in to browsing your first artworks — a five-minute tour of DAViewer.
+description: Install DAViewer, sign in to DeviantArt, and browse artwork.
 ---
 
 # Getting started
@@ -20,8 +20,8 @@ Pick your platform (Android / Windows / macOS) on the [Download page](/en/downlo
 Tap **Login** in the top-right corner of the home screen.
 
 - DAViewer opens the official DeviantArt sign-in page inside the app. Sign in, register, or use any provider the page offers (Google, Apple, …).
-- If the page shows a CAPTCHA, complete it as normal — the app waits for you.
-- After signing in you'll see "Syncing sign-in state…" briefly, then your personalized feed appears.
+- If DeviantArt asks you to complete a CAPTCHA, follow the instructions on the page.
+- Keep the page open while it says “Syncing sign-in state…”. DAViewer will return to the home screen and try to load your recommendations.
 
 > Why sign in? "Daily Deviations" works without an account, but recommendations, watching, favourites, and notifications need your DeviantArt account. See [Login and account](login-and-account.md).
 
