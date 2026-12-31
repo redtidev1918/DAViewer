@@ -80,7 +80,7 @@ macOS 当前脚本执行 Flutter release 构建后压缩 `DAViewer.app`，没有
 | `repair` | 修复当前不完整版本 |
 | `stage` | 恢复阶段标签，默认 `all` |
 
-发布资产名为 `DAViewer-v<版本>.apk`、`DAViewer-v<版本>-windows.zip` 和 `DAViewer-v<版本>-macos-unsigned-preview.zip`。保留策略分别保留一个 stable 和一个 prerelease，以及两个失败草稿；不要把发布页保留数量当作源码历史。
+发布资产名为 `DAViewer-v<版本>.apk`、`DAViewer-v<版本>-windows.zip` 和 `DAViewer-v<版本>-macos-unsigned-preview.zip`。正式发布通过资产核验后，ReleaseGraph 只保留最新稳定版的 GitHub Release，另保留一个预发布版和两个失败草稿。`retention.stable: 1` 需要 `retention.pruneStable: true` 才会清理旧稳定版。清理会移除旧 Release 页面及附件，但不会删除 Git tag、提交或仓库内的版本说明。发布后用 GitHub Releases 列表复核只剩一个稳定版；下载页已更新不代表清理完成。
 
 ## 构建代理
 
