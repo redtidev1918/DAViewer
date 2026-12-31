@@ -17,13 +17,17 @@ description: 安装 DAViewer、登录 DeviantArt，开始浏览作品。
 
 ## 2. 登录 DeviantArt 账号
 
-想先逛逛，可以跳过这一步。无需登录就能打开首页的「每日精选」。需要推荐、关注、收藏或通知时，再点 DAViewer 右上角的 **登录**。
+| 功能 | 登录要求 |
+| --- | --- |
+| 每日精选 | 无需登录 |
+| 关注动态、收藏、通知 | 需要完成 DeviantArt 应用授权 |
+| 推荐 | 需要完成应用授权，并验证同一 DeviantArt 账号的网页会话 |
 
-- 在应用里打开的 DeviantArt 页面登录或注册。用 Google 或 Apple 注册的账号，在这里选平时用的登录方式。
-- 如果页面出现人机验证（验证码），按页面提示完成即可，应用会等你。
-- 看到「正在同步登录状态…」时，先留在页面里。DAViewer 会在同步后返回首页，并尝试加载推荐。
+1. 在 DAViewer 右上角选择 **登录**。
+2. 在应用内打开的 DeviantArt 页面登录或注册，并按提示授权。使用 Google 或 Apple 注册的账号可选择对应的登录方式。
+3. 在「正在同步登录状态…」期间保留当前页面。同步后，DAViewer 返回首页并尝试加载推荐。
 
-> 为什么要登录？不登录也能看「每日精选」，但「推荐」、关注、收藏和通知都需要你的 DeviantArt 账号。详见[登录与账号](login-and-account.md)。
+验证码、网页会话验证及登录故障的处理见[登录与账号](login-and-account.md)。
 
 ## 3. 认识首页
 
@@ -48,9 +52,9 @@ description: 安装 DAViewer、登录 DeviantArt，开始浏览作品。
 | 收藏 | 你收藏过的作品 |
 | 下载 | 下载管理（进度、暂停、打开文件） |
 
-更多玩法见[浏览与搜索](browse-and-search.md)和[下载与保存](download-artwork.md)。
+相关操作见[浏览与搜索](browse-and-search.md)和[下载与保存](download-artwork.md)。
 
-## 5. 遇到问题？
+## 5. 故障排查 {#_5-遇到问题}
 
 - 打不开页面、加载失败 → [网络与代理](network.md)
 - 登录后推荐还是空的、提示要重新登录 → [登录与账号](login-and-account.md)

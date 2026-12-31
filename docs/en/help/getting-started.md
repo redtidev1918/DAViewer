@@ -17,22 +17,26 @@ Pick your platform (Android / Windows / macOS) on the [Download page](/en/downlo
 
 ## 2. Sign in to DeviantArt
 
-You can skip this step and open **Daily Deviations** first. To use your own recommendations, follows, favourites, or notifications, tap **Login** in the top-right corner.
+| Feature | Sign-in requirement |
+| --- | --- |
+| Daily Deviations | No sign-in required |
+| Watched, Favourites, notifications | DeviantArt app authorization |
+| For You | App authorization and a verified web session for the same DeviantArt account |
 
-- DAViewer opens the official DeviantArt sign-in page inside the app. Sign in, register, or use any provider the page offers (Google, Apple, …).
-- If DeviantArt asks you to complete a CAPTCHA, follow the instructions on the page.
-- Keep the page open while it says “Syncing sign-in state…”. DAViewer will return to the home screen and try to load your recommendations.
+1. Select **Login** in the top-right corner of DAViewer.
+2. Sign in or register on the DeviantArt page that opens in the app, then follow the authorization prompts. If you registered through Google or Apple, select the corresponding sign-in method.
+3. Keep the page open while it displays “Syncing sign-in state…”. DAViewer returns to the home screen and attempts to load your recommendations after syncing.
 
-> Why sign in? "Daily Deviations" works without an account, but recommendations, watching, favourites, and notifications need your DeviantArt account. See [Login and account](login-and-account.md).
+For CAPTCHA, web session verification, and sign-in issues, see [Login and account](login-and-account.md).
 
-## 3. Meet the home screen
+## 3. Home screen {#_3-meet-the-home-screen}
 
 The home screen has two tabs:
 
 - **For You**: DeviantArt's personalized feed — requires sign-in.
 - **Daily Deviations**: official daily picks, no sign-in needed.
 
-Everyday gestures:
+Gestures:
 
 - **Pull down** to refresh the list.
 - **Scroll down** to load more automatically.
@@ -50,7 +54,7 @@ Everyday gestures:
 
 For more, see [Browsing and searching](browse-and-search.md) and [Downloading artworks](download-artwork.md).
 
-## 5. Stuck?
+## 5. Troubleshooting {#_5-stuck}
 
 - Pages won't load → [Networking and proxy](network.md)
 - Signed in but the feed is empty, or asked to sign in again → [Login and account](login-and-account.md)
