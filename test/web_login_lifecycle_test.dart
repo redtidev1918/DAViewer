@@ -840,7 +840,8 @@ void registerLogoutLoginTest(String failure) {
         platform.params!.initialSettings!.useShouldOverrideUrlLoading,
         !windows,
       );
-      expect(find.text(hints.googleLoginWarning), findsOneWidget);
+      expect(find.text(hints.verificationHint), findsOneWidget);
+      expect(find.text(hints.socialSignInRejected), findsNothing);
       expect(find.byKey(ValueKey('$platformKey-browser-login')), findsNothing);
       if (windows) {
         await _expectWindowsPermissionDenied(
@@ -883,7 +884,7 @@ void registerLogoutLoginTest(String failure) {
         httpError('$site$path?ignored=synthetic-private-query');
         await tester.pump();
         expect(find.text(hints.socialSignInRejected), findsOneWidget);
-        expect(find.text(hints.googleLoginWarning), findsNothing);
+        expect(find.text(hints.verificationHint), findsNothing);
         expect(platform.reloadCalls, 0);
         expect(platform.launches, [authorize]);
         expect(platform.controller, same(controller));
@@ -1154,7 +1155,7 @@ void registerLogoutLoginTest(String failure) {
         expect(home.toString(), 'https://www.deviantart.com/');
         params.onLoadStart!(main, home);
         await tester.pump();
-        expect(find.text(hints.googleLoginWarning), findsNothing);
+        expect(find.text(hints.verificationHint), findsNothing);
         final verify = find.byKey(ValueKey('$platformKey-verify-web'));
         expect(verify, findsNothing);
         final homeBlocked = find.byKey(const ValueKey('web-session-home-403'));
