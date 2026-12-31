@@ -34,7 +34,7 @@ Use the recovery action shown in the notice:
 - **Web session expired; recommendations and other web features are limited** → tap **Sign in again** on the notice, or re-login from Settings.
 - **App authorization expired** → tap **Re-authorize** and go through sign-in once more.
 
-Neither affects content you've favourited or downloaded.
+An expired session does not delete DeviantArt favourites or downloaded files. The app may be unable to load your favourites until authorization is restored.
 
 ## Sign out / switch accounts
 
@@ -55,4 +55,4 @@ DAViewer doesn't have its own mature-content switch; it follows your DeviantArt 
 
 ## Technical details
 
-If you are working on sign-in or debugging the recovery flow, see [Authentication and session recovery](/en/authentication.md).
+For implementation and recovery rules, see [Authentication and session recovery](/en/authentication.md).

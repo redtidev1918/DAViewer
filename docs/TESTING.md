@@ -5,7 +5,7 @@ description: DAViewer 测试策略：七个验证层次、L1 本地质量门命�
 
 # 测试规范
 
-语言 / Language：中文
+语言 / Language：中文 · [English](en/TESTING.md)
 
 本文是 DAViewer 测试策略的规范入口：定义验证层次、本地质量门、CI 检查与实机验收之间的关系。发布验收条件见 [发布门禁](release-gate.md)，历史缺陷与证据见 [回归目录](regressions/README.md)。**自动化测试通过不能替代实机验证。**
 
@@ -13,20 +13,32 @@ description: DAViewer 测试策略：七个验证层次、L1 本地质量门命�
 
 | 层次 | 范围 | 执行方式 |
 | --- | --- | --- |
-| L1 本地质量门 | 每次 Dart 改动提交前 | 命令见下节，与 CI 一致 |
+| L1 本地质量门 | 每次 Dart 改动提交前 | 检查项目与 CI 相同；本地命令见下节 |
 | L2 单元 / Widget 测试 | `test/`（`*_test.dart`） | `flutter test`；当前无 `integration_test/` |
 | L3 CI 质量检查 | PR 与 `main` 推送 | `.github/workflows/ci.yml` |
 | L4 SDK 联合验证 | 改动 `lib/**`、`test/**`、`pubspec.*`、构建脚本的 PR | `.github/workflows/sdk-integration.yml` |
-| L5 三平台候选构建 | PR 与发布 | ReleaseGraph 质量矩阵；Windows/macOS 实际启动 Release 程序做冒烟 |
+| L5 三平台候选构建 | 发布流程和 SDK 联合候选 | 构建和桌面启动检查的范围见下文 |
 | L6 实机验收 | 发布候选 | 按 [发布门禁](release-gate.md) 人工执行并记录 |
 | L7 回归证据 | 行为变更 | [回归目录](regressions/README.md) 新增或更新条目 |
 
 ## L1 本地质量门
 
-```shell
+Bash / zsh:
+
+```bash
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze
-flutter test --dart-define=DAVIEWER_VERSION=0.7.0
+release_version=$(python3 -c 'import json; print(json.load(open(".release-please-manifest.json"))["."])')
+flutter test --dart-define="DAVIEWER_VERSION=$release_version"
+```
+
+PowerShell:
+
+```powershell
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+$releaseVersion = (Get-Content .release-please-manifest.json -Raw | ConvertFrom-Json).'.'
+flutter test "--dart-define=DAVIEWER_VERSION=$releaseVersion"
 ```
 
 `DAVIEWER_VERSION` 取 `.release-please-manifest.json` 当前值（CI 同样从 manifest 注入）。省略它会让依赖版本号的更新检查测试失真；自动更新检查需要这个 define，不能省略。完整构建命令见 [构建与发布](build.md)。

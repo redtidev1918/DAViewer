@@ -1,5 +1,7 @@
 # DAViewer P0 session recovery — durable checkpoint
 
+> Historical record: This page describes the October 2026 session-recovery work. It is not a current task or release gate. For maintained guidance, see [Authentication and session recovery](../../en/authentication.md) and [Testing](../../en/TESTING.md).
+
 ## 2026-10-16: P0 closure — runtime-stability Phase 1 complete, v0.5.22 verified, maintenance mode
 
 Runtime-stability Phase 1 is COMPLETE and the P0 task is closed per the
@@ -519,7 +521,7 @@ Original Incident verification remain PENDING; retained account evidence absent.
 ## 2026-10-14: isolated reminder UI follow-up
 
 User authorized reminder optimization while zcode continues the P0 runtime
-repair. UI workspace `C:\Users\12629\.codex\worktrees\notice-ux\DAViewer`, branch
+repair. UI workspace `<worktrees>\notice-ux\DAViewer`, branch
 `codex/notice-ux`, based on `6a5856a`; the primary workspace is not edited.
 Scope, code locations and verification are in `notice-ux.md` (same directory). Integrate
 the UI delta after P0 review, retaining newer auth/ownership fixes. Do not
@@ -556,7 +558,7 @@ publish and update documentation after fresh verification. Main workspace
 `D:\Code\DAViewer`, branch `codex/runtime-session-stability`, HEAD `63ba115`.
 Three inherited uncommitted files: observer, refresher, media signal. Diff
 backup `D:\Android\setup\p0-zcode-handoff-2026-10-14.patch`; old stash retained.
-UI worktree `C:\Users\12629\.codex\worktrees\notice-ux\DAViewer` on
+UI worktree `<worktrees>\notice-ux\DAViewer` on
 `codex/notice-ux`, HEAD `2215e1a`, contains pending feedback-helper migration;
 diff and new helper backed up outside repository. Do not drop that work.
 Next: finish committed-document fencing, expired superseded-probe handling,
@@ -747,14 +749,8 @@ from main `ba9d5de`, pushed as PR #105:
   session). Original Incident Verified PENDING — requires real
   retained-account Android evidence (login auto-close → home → labeled
   recommendations → cold-start recovery).
-- Environment notes for the next session: the local Dart VM could not spawn
-  child processes (CreateFile 231) under the previous sandboxed host; it was
-  resolved by the user disabling the sandbox — if 231 reappears, that is the
-  first thing to check, before suspecting the machine. `git push` hangs under
-  the system credential `helper-selector` (GCM GUI prompt): use
-  `git -c credential.helper= -c credential.helper='!gh auth git-credential'`
-  or an inline token helper via `gh auth token`. Bash needs PATH prefix
-  `/c/Windows/System32:/c/Windows:/c/Program Files/Git/cmd:/d/flutter-sdk/bin`.
+- Host note: local Dart child-process creation and the GUI Git credential helper
+  blocked that session. These were host-specific issues, not product defects.
 - Untracked working-tree leftovers preserved untouched: `.tmp-probe/`,
   `.tmp-session-import/`, `clear/` (previous-session knowledge ledger),
   `docs/agent-tasks/session-recovery/audits/*` (incl. the two 2026-10-13
@@ -890,7 +886,7 @@ acceptance no longer a gate; Original Incident stays PENDING and disclosed).
   Original Incident Verified: PENDING — needs real retained-account Android
   evidence; publication was not blocked per explicit user instruction.
 - Local checkouts synced: `D:\Code\DAViewer` on main `f58fe6b`; worktree
-  `C:\Users\12629\.codex\worktrees\daviewer-sdk-integration\DAViewer` on
+  `<worktrees>\daviewer-sdk-integration\DAViewer` on
   `codex/daviewer-sdk-integration` @ `8e73712` (fully merged via #97).
 - Remaining: nothing actionable by agent. Optional real-device evidence from
   the user would close Original Incident Verified; AGENTS task pointers stay
@@ -923,7 +919,7 @@ joint quality 38340996817 PASS, native candidate builds running on d4f1d7e.
 Earlier artifacts are not this commit.
 App PR #96 remains Draft; no formal app release or original-device verification.
 
-- Active workspace: `C:\Users\12629\.codex\worktrees\daviewer-sdk-integration\DAViewer`;
+- Active workspace: `<worktrees>\daviewer-sdk-integration\DAViewer`;
   branch `codex/daviewer-sdk-integration`, source HEAD `d4f1d7e1fe6ffeff6a72d94475ce5aece81cfa34`.
 - Joint CI 38243805269 SUCCESS: SDK 262 / app 488 tests, Android/Windows/macOS
   builds and Windows/macOS startup smoke. Authenticated OAuth/RFY and original
@@ -1002,7 +998,7 @@ Code/Release/Android/Original Incident verification must remain separate.
   Remote backup push succeeded; exact snapshot commit:
   `b536d81cc0d6b403d1ef032461d97dd4ab5f76a3`.
 - Original full task attachment remains readable:
-  `C:\Users\12629\.codex\attachments\3a366fa0-7ba9-435a-99fa-078e774d52a1\已粘贴的文本.txt`.
+  `<local user-supplied attachment>`.
   SPEC.md is a verbatim copy; verify SHA256 against the source if available.
 
 ## Current phase

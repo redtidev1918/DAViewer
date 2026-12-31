@@ -1,5 +1,7 @@
 # 12aaeac Android login regression (2026-10-12)
 
+> Historical record: This page describes the October 2026 session-recovery work. It is not a current task or release gate. For maintained guidance, see [Authentication and session recovery](../../en/authentication.md) and [Testing](../../en/TESTING.md).
+
 The 10:37:17–10:38:36 phone timeline contains explicit logout. It is evidence
 for **login after logout: FAIL**, not a retained-account cold-start verdict.
 Original Incident verification remains PENDING; PR #96 stays draft and no

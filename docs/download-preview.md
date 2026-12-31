@@ -2,7 +2,7 @@
 
 - Android：安装 APK。
 - Windows：解压 ZIP 后运行 `daviewer.exe`，保留同目录的其他文件。
-- macOS：解压 ZIP 后打开 `DAViewer.app`。这是未公证的预览版，首次打开可在 Finder 中右键选择「打开」。
+- macOS：解压 ZIP 后打开 `DAViewer.app`。这是未公证的预览版。若系统阻止打开，请核对下载来源和发布页校验和，再参阅 [Apple 的安全打开指南](https://support.apple.com/zh-cn/102445)。
 
 登录问题见 [登录与账号](/help/login-and-account.md)，连接问题见 [网络与代理](/help/network.md)。
 

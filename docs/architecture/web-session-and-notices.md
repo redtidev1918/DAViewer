@@ -8,10 +8,9 @@ description: 网页会话统一验证链、Cookie 恢复规则与会话提醒的
 ## 问题
 
 网页会话状态被多个页面各自判断：Home provider、登录页 WebView、Cookie 恢复、
-服务端检查互相独立，导致重复请求、重复横批、WAF 挑战计数被打满。
+服务端检查互相独立，此前曾出现重复请求、重复提醒和挑战次数耗尽。
 
-同一原因造成第二个问题：Cookie 真正失效的时刻没有人负责判断。只有在启动、
-进入登录页或某个页面恰好自己发现异常时才会校验，所以“该提醒时没提醒”反复出现。
+当前实现统一调度验证，并由会话状态控制器发布结论。
 
 ## 原则
 
@@ -37,8 +36,7 @@ Cookie 恢复不能只检查 `userinfo`：它携带的账号名不代表认证 C
    Navigator 内的页面 overlay 中，被 push 的页面也提供恢复入口。
 4. 登录页只接受手动刷新，App 不自动刷新挑战页。
 5. Release 更新文本由每版本中文 notes 保证，并由 CI 校验。
-6. 判断会话失效的入口只有一个：`WebSessionCoordinator`。页面与仓库层只上报
-   信号或读取状态，不得自行下结论。
+6. `WebSessionCoordinator` 调度检查，不写入验证结论。页面和仓库层只上报信号或读取状态。
 7. 只有 `WebSessionStatusController.applyVerification` 能写入结论，任何触发路径
    都不能绕过代际保护。
 
@@ -46,7 +44,7 @@ Cookie 恢复不能只检查 `userinfo`：它携带的账号名不代表认证 C
 
 ```text
 core/auth/web_session_status.dart      状态机 + TTL + 退避
-core/auth/web_session_coordinator.dart 触发点：响应信号、周期、前后台切换
+core/auth/web_session_coordinator.dart 触发点：响应信号、到期调度、前后台切换
 core/auth/media_session_signal.dart    媒体桥：非共享 Dio 栈的 401/403 上报
 core/notice/app_notices.dart           统一通知模型
 core/notice/web_session_notice.dart    跨路由关闭记录；确认恢复后清空
@@ -59,8 +57,7 @@ features/home/...                      只消费状态，不直接打服务端�
 ## 触发拓扑
 
 `WebSessionCoordinator` 在共享 `runtimeProvider.dio` 上安装一个拦截器，并持有
-一个周期定时器。所有触发都汇入同一条验证链，因此“什么时候检查”不再取决于
-哪个页面碰巧发现异常。
+一个单次定时器。冷启动在没有成功记录，或该记录已满 24 小时时请求检查。冷启动与前台时间阈值不是验证结果的有效期。
 
 | 触发 | 来源 | 语义 |
 | --- | --- | --- |
@@ -71,27 +68,22 @@ features/home/...                      只消费状态，不直接打服务端�
 | `media-image-403` / `media-preview-403` / `media-fullscreen-403` | 图片错误回调（`CachedNetworkImage`、`Image.network`） | 图片栈的 401/403 |
 | `media-video-403` | 视频播放器初始化失败 | 播放器错误文本含 401/403 |
 | `media-transfer-403` | 后台下载失败 | 下载失败码含 401/403 |
-| `periodic` | 每 1 分钟 | Cookie 已死但接口仍返回 200 的兜底 |
-| `app-resume` | 前台恢复 | 回到前台立即重新确认，绕过健康缓存 |
+| `lease-expired` | 健康有效期或临时退避结束 | 前台单次检查，可根据结果重新安排 |
+| `app-resume` | 前台恢复 | 无成功记录或上次成功超过 6 小时时检查；后台积压的拒绝信号优先复查 |
 
 被排除的流量：CDN／图片主机（403 属于内容限制，不是会话证据）、验证用的首页
 探针（避免验证链观察自己的回声）、OAuth 端点（拒绝原因在 API token，不在 Cookie）。
 
-触发本身很便宜，结论很贵，所以触发层只做合并与节流：`shouldVerify` 要求已声明
-登录且当前不是 `needsLogin`；强制触发共享 30 秒窗口并复用进行中的检查；周期触发
-走 `check()`，沿用 5 分钟健康缓存与退避，前台恢复与响应信号一样强制复核。任何触发
-异常都被记录后吞掉，不会打断业务请求。
+`shouldVerify` 要求已声明登录且当前不是 `needsLogin`。符合条件的拒绝信号合并在途检查，按 30 秒间隔限流。普通检查使用 5 分钟健康缓存与退避；媒体信号不强制绕过健康缓存。调度器记录验证异常，不中断原业务请求。
 
 不经过共享 Dio 的媒体栈由 `MediaSessionSignal` 桥接：图片错误回调、
 视频播放器失败与后台下载失败里“看起来像 401/403”的错误（缓存管理器的
 `HttpExceptionWithStatus`，或错误文本中含 401/403 的平台异常）被上报到同一条
-验证链。被拉黑的成熟/付费主机地址只是信号——验证链会在服务端复核后才判定
-Cookie 失效，真正付费的作品永远不会触发登录提醒。桥同样遵守闸门：未声明登录、
+验证链。只有可归因于 DeviantArt 站点的 401/403 才上报；CDN 拒绝和无法确定来源的错误不触发会话检查。付费限制本身不改变会话状态。桥同样遵守闸门：未声明登录、
 `needsLogin`、`locked` 或退避期内一律静默；没有 `ProviderScope` 祖先的组件
 （例如脱离 App 的错误组件）静默丢弃，不抛异常。
 
-仍然无法触发的情况只剩内嵌 WebView（登录页与挑战刷新）自身的流量；媒体请求
-已能通过桥即时触发，不再依赖后续网页请求、周期检查或前台恢复兜底。
+共享 Dio 的拦截器不观察内嵌登录 WebView 的请求。媒体错误通过独立入口传递；直接报告 HTTP 错误的桌面视频组件也使用该入口。
 
 ## 状态
 
@@ -119,10 +111,7 @@ Cookie 失效，真正付费的作品永远不会触发登录提醒。桥同样�
 会话健康结论；协调器继续复核。在途推荐完成前若确认失效或账号改变，结果也会被拒绝。
 
 网页账号身份和推荐可用性分开管理。`personalizedSessionStatusProvider` 保留推荐
-响应的降级证据；历史记录中的 `vespa_content_group: 2` 游标触发“疑似通用回退”，
-阻止该批作品进入缓存，并提供登录与重试入口。它只触发会话复核，不直接改变全局
-认证结论。首页再次确认同一用户名不会清除此提醒；新的登录代际、成功导入 Cookie
-或后续未出现降级信号的推荐响应才会解除。
+响应的能力状态。`vespa_content_group: 2` 是历史诊断信号，已确认登录的会话也可能收到它。当前接受该批作品，但不写入个性化冷启动缓存；不单独触发登录提醒、会话复核或判定会话失效。
 
 作品恰好与每日精选相似，不构成 Cookie 失效证据。未知、缺失或格式错误的游标不
 归类为通用回退；group 2 的含义基于历史回归记录，仍需要真实响应持续核对。网页登录
@@ -150,12 +139,10 @@ Watching、通知、历史、标签）在 `router.dart` 用 `NoticeOverlay` 包�
 
 ```text
 触发 → 验证链得出结论 → needsLogin → AppNoticeHost 显示登录入口
-  → /web-login 完成登录 → markHealthy → 作废受影响数据 → 重新请求
+  → /web-login 完成登录 → markHealthy → 会话监听器协调推荐恢复
 ```
 
-登录成功后 `web_login_screen.dart` 调用 `markHealthy`、作废个性化信息流，并在
-首次确认时调用 `artworkSessionRecoveryProvider`，让已经失败的详情与媒体请求重新
-发起。`healthy` 期间关闭过的提醒视为已过期：回到 `needsLogin` 会再次出现。
+同账号网页会话确认后，`web_login_screen.dart` 调用 `markHealthy` 和 `artworkSessionRecoveryProvider`。推荐由健康状态与身份监听器恢复，登录页不直接作废推荐 Provider。`healthy` 期间关闭过的提醒视为已过期：回到 `needsLogin` 会再次出现。
 
 ## Release notes
 

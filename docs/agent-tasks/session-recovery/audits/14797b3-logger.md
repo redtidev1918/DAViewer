@@ -1,5 +1,7 @@
 # 14797b3 日志系统启动阻塞审计(AppLogger / LogArchive)
 
+> 历史记录：以下内容对应 2026 年 10 月的会话恢复排查，不是当前任务或验收要求。当前行为和测试以[认证与会话恢复](../../../authentication.md)及[测试规范](../../../TESTING.md)为准。
+
 - 审计对象:工作区代码 = 提交 14797b3(忽略 docs/ 与 clear/)。免真机、只读代码审计;除本报告外未修改任何文件,未执行测试(避免产生构建产物)。
 - 审计问题:上一轮修复(观察 `IOSink.done` 错误、串行化幂等 close、排空排队写入、close 失败捕获并在 finally 清单例)是否完整;日志系统是否仍可能阻塞 Android 启动(候选 3d62b45 真机卡在「正在恢复登录状态」)。
 - 方法:通读 `lib/core/diagnostics/app_logger.dart`、`log_archive.dart`、`log_redactor.dart`、`crash_marker.dart`,并沿 `lib/main.dart` → `lib/features/splash/` → `lib/core/auth/`(auth_controller、web_session_controller、web_session_store、web_session_status、webview_oauth_bridge、web_session_refresher、web_session_verifier)→ `lib/core/runtime/app_runtime.dart` → `lib/app/router.dart` 逐个核对日志调用点;`test/` 下检索 logger / log_archive 相关测试。全部结论出自下列 file:line 引用的代码。

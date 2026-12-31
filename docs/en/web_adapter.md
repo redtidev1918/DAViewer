@@ -9,7 +9,7 @@ description: The compatibility contract governing DAViewer's private web endpoin
 
 DAViewer talks to two DeviantArt surfaces:
 
-- **Official OAuth API** (stable, versioned, owned by DAKit).
+- **Official OAuth API** (versioned; adapted by DAKit).
 - **Website-private JSON/HTML endpoints** (unstable, undocumented) for the few
   detail features the official API does not expose: numeric-id resolution,
   related-artwork blocks, collection full contents, artwork keyword search,
@@ -43,13 +43,11 @@ parsing must not return to business code.
 2. **Tolerant parsing and fallback.** Every adapter parses
    defensively (a malformed entry is skipped, not fatal) and has a fallback:
    the official API, the preview data, or simply hiding the optional section.
-   A web failure must never take down the artwork detail page.
+   The detail page should distinguish an optional section failure from failure to load the artwork itself.
 
-3. **Contract tests against captured snapshots.** Each parser in `dakit_web` has a committed
-   unit test with a synthetic fixture, plus a gated live-snapshot test that
-   reads a real captured page when the corresponding `DA_*` dart-define points
-   at it. When DeviantArt changes shape, the snapshot test turns red and names
-   the exact parser.
+3. **Contract tests against captured snapshots.** The registry lists committed contract tests. Tests listing a `DA_*` input can
+   use a local response to investigate a schema change. Passing a synthetic
+   fixture does not confirm the live schema.
 
 ## Endpoint registry
 

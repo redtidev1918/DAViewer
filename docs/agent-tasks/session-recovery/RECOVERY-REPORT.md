@@ -1,5 +1,7 @@
 # DAViewer 恢复任务验收报告
 
+> 历史记录：以下内容对应 2026 年 10 月的会话恢复排查，不是当前任务或验收要求。当前行为和测试以[认证与会话恢复](../../authentication.md)及[测试规范](../../TESTING.md)为准。
+
 分支：`recovery/daviewer-local-edits`（基线 `6c0ecd4` = v0.5.12，未覆盖 `main`）
 实现提交：`2c4b365`（依赖 pin：`7932954`）
 环境：本机 Debian 13 / Flutter 3.47.7 stable，镜像 `pub.flutter-io.cn`

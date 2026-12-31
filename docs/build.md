@@ -32,23 +32,30 @@ flutter run -d <设备ID>
 | Kotlin | `2.2.20` | `android/settings.gradle.kts` |
 | flutter_inappwebview | `6.1.5`（精确版本） | `pubspec.yaml` |
 
-升级 Flutter 或 WebView 插件时，同时验证 Android 与 macOS 子包的编译兼容性。
+升级 Flutter 或 WebView 插件时，验证 Android、macOS 与 Windows 的构建兼容性。
 
 ## 验证与构建
 
-Dart 改动提交前的本地质量门（格式检查、`flutter analyze`、带版本 define 的测试）以 [测试规范](TESTING.md) 的 L1 命令为准，此处不再复述。
+修改 Dart 代码后，提交前运行[测试规范](TESTING.md)的 L1 命令。在仓库根目录执行目标平台的构建命令。
 
-在对应平台执行 release 构建：
+以下命令与 CI 一样从 manifest 读取发布版本。安装包的版本元数据不会设置自动更新检查使用的 Dart define。
 
-```shell
-flutter build apk --release --dart-define=DAVIEWER_VERSION=0.7.0      # 需要 android/key.properties
-flutter build macos --release --dart-define=DAVIEWER_VERSION=0.7.0
-flutter build windows --release --dart-define=DAVIEWER_VERSION=0.7.0
+Bash / zsh：
+
+```bash
+release_version=$(python3 -c 'import json; print(json.load(open(".release-please-manifest.json"))["."])')
+flutter build apk --release --dart-define="DAVIEWER_VERSION=$release_version"
+flutter build macos --release --dart-define="DAVIEWER_VERSION=$release_version"
+flutter build windows --release --dart-define="DAVIEWER_VERSION=$release_version"
 ```
 
-示例中的 `0.7.0` 应替换为 `pubspec.yaml` 的版本号（不含 `+` 后的构建号）。
-安装包版本与 Dart 环境变量分别设置；自动更新检查需要这个 Dart define，不能省略。
-CI 的 `scripts/build-release` 从发布版本传入该值。
+PowerShell:
+
+```powershell
+$releaseVersion = (Get-Content .release-please-manifest.json -Raw | ConvertFrom-Json).'.'
+flutter build apk --release "--dart-define=DAVIEWER_VERSION=$releaseVersion"
+flutter build windows --release "--dart-define=DAVIEWER_VERSION=$releaseVersion"
+```
 
 Android release 构建需要上传密钥库与 `android/key.properties`，缺少配置时构建会失败。CI 使用 `KEYSTORE_B64` 与 `KEYSTORE_PROPERTIES`；PR 的 dry-run 在没有签名机密时可构建 debug APK，但该包不能作为正式发布包。
 

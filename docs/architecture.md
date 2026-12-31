@@ -92,7 +92,7 @@ Provider/解析器名称与原始异常信息属于诊断数据。用户可见�
 
 ## 认证边界
 
-应用用 OAuth 账号统一用户身份，驱动每日精选、收藏、关注、画廊、下载等官方 API 功能。首页推荐另需已验证的网页会话。未登录是引导状态，不是信息流错误。每次可见的尝试都独占一个 OAuth/PKCE 事务，并在应用内嵌 WebView 中打开官方登录页（使用桌面 User-Agent）。账号选择、密码、注册、社交登录与安全校验都由 DeviantArt 的页面负责。`dakit://oauth/callback` 在 WebView 内被拦截并完成同一事务。同一 WebView 会话同时提供仅网页适配器所需的 Cookie 与 CSRF token，因此不需要第二次登录。
+应用用 OAuth 账号统一用户身份，驱动每日精选、收藏、关注、画廊、下载等官方 API 功能。首页推荐另需已验证的网页会话。未登录是引导状态，不是信息流错误。每次可见的尝试都独占一个 OAuth/PKCE 事务，并在应用内嵌 WebView 中打开官方登录页（使用桌面 User-Agent）。账号选择、密码、注册、社交登录与安全校验都由 DeviantArt 的页面负责。`dakit://oauth/callback` 在 WebView 内被拦截并完成同一事务。同一 WebView 可以提供网页适配器所需的 Cookie 和 CSRF。授权后若网页会话未确认，应用提供同账号补验入口，保留已有授权。
 
 网页会话（Cookie 与 CSRF）与 OAuth 分别验证。推荐流依赖已登录的网页会话；确认匿名时提示恢复，不展示匿名 Cookie 返回的通用推荐，也不自动切换到每日精选。公开详情适配器失败时按能力规则重试、回退或隐藏可选区块。网页会话故障不清除有效 OAuth。完整规则见 [认证与会话恢复](authentication.md)。
 
@@ -118,7 +118,7 @@ Provider/解析器名称与原始异常信息属于诊断数据。用户可见�
 - **用户偏好**（`core/settings/AppPreferences`）：语言、主题模式、可选手动代理、OAuth 会话证据与更新提醒状态（上次检查时间、已忽略版本）存放在 application-support 目录下的一个小 JSON 文件中。它们在首帧之前完成恢复，避免应用闪现默认值。
 - **搜索兴趣**（`core/search/InterestStore`）：轻量的持久化标签浏览计数，用于跨重启驱动搜索页的个性化「推荐标签」。
 - **访问历史**（`core/history/VisitHistoryStore`）：作品详情访问记录按最新时间去重保存，最多 200 条；入口在搜索页右上角，仅保存在本机。
-- **网页会话 Cookie 快照**（`core/auth/WebSessionStore`）：已登录的 deviantart.com Cookie 与 CSRF/用户名状态一起快照，并在冷启动时平台 WebView 存储丢失（例如跨界应用更新）后重新注入。这能在不重新登录的前提下维持个性化 `rfy` 信息流；快照被限定在当前 OAuth 账号，不构成第二个身份。
+- **网页会话 Cookie 快照**（`core/auth/WebSessionStore`）：已登录的 deviantart.com Cookie 与 CSRF/用户名状态一起快照，并在冷启动时平台 WebView 存储丢失（例如跨界应用更新）后重新注入。恢复后的网页会话仍需验证；已有 OAuth 账号时，网页身份必须与之匹配。
 - **主题模式**（`core/theme/ThemeModeController`）：跟随系统 / 浅色 / 深色，注入 MaterialApp 并与上述偏好一起持久化。
 
 这些叠加层必须保持本地：新增服务器同步时，先确认官方 API 是否支持；协议与映射由 DAKit 负责，应用负责同步策略和展示。

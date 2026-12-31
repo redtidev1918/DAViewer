@@ -5,6 +5,8 @@ description: Incremental migration from provider-lifetime-equals-request-lifetim
 
 # DAViewer Lifecycle Migration
 
+> Historical migration plan. “Implemented” records the steps completed at the checkpoint; other steps describe proposed work. See the maintained [architecture reference](../architecture.md).
+
 本迁移把“Provider 生命周期=网络请求”逐步改成分层契约。每次只迁移一类边界，
 不一次重构全部。
 
