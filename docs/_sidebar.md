@@ -1,12 +1,14 @@
 - 使用帮助
-  - [快速上手](/help/getting-started.md)
-  - [下载与安装](/download.md)
-  - [登录与账号](/help/login-and-account.md)
-  - [网络与代理](/help/network.md)
-  - [浏览与搜索](/help/browse-and-search.md)
-  - [下载与保存](/help/download-artwork.md)
-  - [内容屏蔽](/content-filtering.md)
-  - [常见问题](/help/faq.md)
+  - 开始使用
+    - [快速上手](/help/getting-started.md)
+    - [下载与安装](/download.md)
+    - [浏览与搜索](/help/browse-and-search.md)
+    - [登录与账号](/help/login-and-account.md)
+    - [下载与保存](/help/download-artwork.md)
+    - [内容屏蔽](/content-filtering.md)
+  - 遇到问题
+    - [网络与代理](/help/network.md)
+    - [常见问题](/help/faq.md)
 - 开发者文档
   - 架构说明
     - [总体架构](/architecture.md)

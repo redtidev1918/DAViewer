@@ -15,10 +15,6 @@ You have five minutes to authorize the app once the login screen opens. If the r
 
 After authorization, DAViewer opens the DeviantArt home page in the same window to check the web session needed for personalized recommendations. If prompted, tap **Verify session** and use the same account you just authorized. You can stay signed in to the app.
 
-### What if Google sign-in returns 403?
-
-If you signed up with Google, choose Google on the DeviantArt page. If that attempt returns 403, follow any verification prompts. If you keep landing back at the sign-in form, see [DeviantArt's sign-in help](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in).
-
 ## Why is the feed still empty after signing in?
 
 If Watching, Favourites, and notifications work but **For You** is empty, check whether your web session is verified. DAViewer checks it separately and does not fill the feed with public posts in the meantime. If the DeviantArt home page returns 403 after authorization, the app authorization may already be valid; it is the web session that still needs attention.
@@ -26,6 +22,10 @@ If Watching, Favourites, and notifications work but **For You** is empty, check 
 1. Open **Settings → Login status** and check both **Recommendations & browsing** and **Watching, favourites & notifications**.
 2. If only the web session needs verification, follow the prompts in the app using the same account. If the page won't open, check [Networking and proxy](network.md).
 3. After verification, **For You** tries to load automatically. If it stays empty, pull down to try again.
+
+### What if Google sign-in returns 403?
+
+If you signed up with Google, choose Google on the DeviantArt page. If that attempt returns 403, follow any verification prompts. If you keep landing back at the sign-in form, see [DeviantArt's sign-in help](https://www.deviantartsupport.com/kb/en/article/what-should-i-do-if-i-am-having-trouble-logging-in).
 
 ## What do the "session expired" notices mean?
 

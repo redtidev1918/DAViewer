@@ -1,12 +1,14 @@
 - Help Center
-  - [Getting started](/en/help/getting-started.md)
-  - [Download & install](/en/download.md)
-  - [Login and account](/en/help/login-and-account.md)
-  - [Networking and proxy](/en/help/network.md)
-  - [Browsing and searching](/en/help/browse-and-search.md)
-  - [Downloading artworks](/en/help/download-artwork.md)
-  - [Content filtering](/en/content-filtering.md)
-  - [FAQ](/en/help/faq.md)
+  - Start here
+    - [Getting started](/en/help/getting-started.md)
+    - [Download & install](/en/download.md)
+    - [Browsing and searching](/en/help/browse-and-search.md)
+    - [Login and account](/en/help/login-and-account.md)
+    - [Downloading artworks](/en/help/download-artwork.md)
+    - [Content filtering](/en/content-filtering.md)
+  - Solve a problem
+    - [Networking and proxy](/en/help/network.md)
+    - [FAQ](/en/help/faq.md)
 - Developer docs
   - Architecture
     - [Overview](/en/architecture.md)
