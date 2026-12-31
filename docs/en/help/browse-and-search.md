@@ -12,7 +12,7 @@ description: Search artworks, users, and #tags; the long-press menu, favourites,
 Tap the **Search** tab in the bottom navigation.
 
 - Search for **artworks** by keyword; switch type with the "Artworks / Users" toggle under the search box.
-- Find a **user**: select "Users" and enter the complete username (e.g. `cyberxiandou-vore`). Following is not required. Lookup matches complete usernames, not partial names or display names.
+- Find a **user**: select "Users" and enter the complete username (e.g. `artist-name`). Following is not required. Lookup matches complete usernames, not partial names or display names.
 - Search a **tag**: type `#tagname` (e.g. `#digitalpainting`) and press enter to open the tag page. Tag pages sort by Default / New / Popular and list related tags to jump to.
 - Artwork results sort by Default / Newest (menu in the top bar).
 - With no query you'll see recent searches, recommended tags, and popular tags. Up to 100 searches are saved locally; the latest five appear first, with "View all" to expand the list.
@@ -36,12 +36,12 @@ Tap the **Search** tab in the bottom navigation.
 
 ## Browsing history
 
-Artworks you view are recorded locally. Open **Settings → Browsing history**; "Clear" wipes it. History never leaves this device.
+Artworks you view are recorded locally. Open **Settings → Browsing history**; "Clear" wipes it. The history list is stored locally.
 
 ## Opening a link
 
-Got a DeviantArt link from a friend? Tap the link icon in the home screen's top bar (**Open link**), paste the URL (e.g. `https://www.deviantart.com/xxx/art/xxx-123456789`), and open it inside the app.
+Select **Open link** in the home toolbar and paste a DeviantArt artwork URL (e.g. `https://www.deviantart.com/xxx/art/xxx-123456789`), and open it inside the app.
 
 ## Notifications
 
-The bell in the home top bar is your **notification** center (favourites, comments, and other DeviantArt messages). "Mark all as read" is at the top.
+Select the bell in the home toolbar to open **notifications** (favourites, comments, and other DeviantArt messages). "Mark all as read" is at the top.

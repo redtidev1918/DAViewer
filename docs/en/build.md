@@ -32,29 +32,30 @@ Desktop device IDs are `macos` and `windows`. For Android, use an ID from `flutt
 | Kotlin | `2.2.20` | `android/settings.gradle.kts` |
 | flutter_inappwebview | `6.1.5` (exact) | `pubspec.yaml` |
 
-When upgrading Flutter or the WebView plugin, verify compilation of both the Android and macOS sub-packages.
+When upgrading Flutter or the WebView plugin, verify compilation of the Android, macOS, and Windows builds.
 
 ## Validation and builds
 
-For Dart changes, run the same quality checks as CI before committing:
+Run the [L1 quality checks](TESTING.md#l1-local-quality-gate) before committing Dart changes. Run the build command for the target platform from the repository root.
 
-```shell
-dart format --output=none --set-exit-if-changed lib test
-flutter analyze
-flutter test
+The examples read the release version from the manifest, as CI does. Package metadata does not set the Dart define used by the update check.
+
+Bash / zsh:
+
+```bash
+release_version=$(python3 -c 'import json; print(json.load(open(".release-please-manifest.json"))["."])')
+flutter build apk --release --dart-define="DAVIEWER_VERSION=$release_version"
+flutter build macos --release --dart-define="DAVIEWER_VERSION=$release_version"
+flutter build windows --release --dart-define="DAVIEWER_VERSION=$release_version"
 ```
 
-Run release builds on the corresponding platform:
+PowerShell:
 
-```shell
-flutter build apk --release --dart-define=DAVIEWER_VERSION=0.5.10      # Requires android/key.properties
-flutter build macos --release --dart-define=DAVIEWER_VERSION=0.5.10
-flutter build windows --release --dart-define=DAVIEWER_VERSION=0.5.10
+```powershell
+$releaseVersion = (Get-Content .release-please-manifest.json -Raw | ConvertFrom-Json).'.'
+flutter build apk --release "--dart-define=DAVIEWER_VERSION=$releaseVersion"
+flutter build windows --release "--dart-define=DAVIEWER_VERSION=$releaseVersion"
 ```
-
-Replace the sample `0.5.10` with the version from `pubspec.yaml`, excluding the
-build number after `+`. Native package metadata does not set this Dart define;
-automatic update checks need it. CI passes the release version in `scripts/build-release`.
 
 Android release builds require the upload keystore and `android/key.properties`; missing configuration fails the build. CI uses `KEYSTORE_B64` and `KEYSTORE_PROPERTIES`. A PR dry-run without signing secrets can build a debug APK, but that APK cannot serve as a production release.
 
@@ -62,11 +63,13 @@ The current macOS script runs a Flutter release build and archives `DAViewer.app
 
 ## Release workflow
 
+The [SDK integration candidate](TESTING.md) workflow checks the pinned SDK source, the application, and three candidate packages. Desktop startup checks validate the release executable and version; they do not validate a real account.
+
 `.github/workflows/release.yml` calls ReleaseGraph. `.release-policy.yml` selects release-please versioning, three-platform builds, asset validation, and retention. PRs run in dry-run mode; pushes to `main`, scheduled runs, and manual dispatch enter the release workflow. The current workflow has no `v*` tag-push trigger.
 
 1. Manage version changes through release-please and check `pubspec.yaml` against `.release-please-manifest.json`.
 2. Write Chinese notes in `.github/release-notes/<version>.md`, including a 本次更新 section. CI checks that the current manifest version has a notes file containing Chinese. Keep notes end-user facing: one sentence per change, about four bullets total, no root-cause analysis, log timestamps, or internal component names (style rules in `.github/release-notes/README.md`).
-3. Pass quality, build, and asset checks. Manual acceptance requirements are in the [Release gate](../release-gate.md) (Chinese).
+3. Pass quality, build, and asset checks. Manual acceptance requirements are in the [Release gate](release-gate.md).
 4. After publishing, the script updates both download pages and dispatches Pages deployment. `CHANGELOG.md` and `RELEASE_NOTES.md` retain past changes.
 
 For a manual run, open Actions → **Release** → Run workflow:
@@ -79,7 +82,7 @@ For a manual run, open Actions → **Release** → Run workflow:
 | `repair` | Repair the current incomplete version |
 | `stage` | Recovery stage label; defaults to `all` |
 
-Asset names are `DAViewer-v<version>.apk`, `DAViewer-v<version>-windows.zip`, and `DAViewer-v<version>-macos-unsigned-preview.zip`. Retention keeps one stable release, one prerelease, and two failed drafts. Release-page retention does not describe source-history retention.
+Asset names are `DAViewer-v<version>.apk`, `DAViewer-v<version>-windows.zip`, and `DAViewer-v<version>-macos-unsigned-preview.zip`. Retention keeps one stable release, one prerelease, and two failed drafts. Stable pruning is enabled by both `retention.stable: 1` and `retention.pruneStable: true`. This removes old Release entries and their assets, not Git tags, commits, or notes stored in the repository. Check the Releases list after publishing; an updated download page does not prove pruning is complete.
 
 ## Build proxies
 

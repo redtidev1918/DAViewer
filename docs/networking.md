@@ -26,9 +26,9 @@ description: DAViewer 代理实现机制：优先级链、平台覆盖与维护�
 4. 构建期传入的 `DAKIT_PROXY_URL`；
 5. 直连。
 
-设置界面接受 HTTP CONNECT 代理，形式为 `host:port` 或完整 URL（如 `http://127.0.0.1:<PORT>`，`<PORT>` 为代理应用的 HTTP/Mixed 监听端口）；不接受 SOCKS、HTTPS-to-proxy 或带用户名密码的代理 URL。
+设置界面接受 HTTP CONNECT 代理，形式为 `host:port` 或完整 URL（如 `http://127.0.0.1:7890`，请改用代理应用的 HTTP/Mixed 监听端口）；不接受 SOCKS、HTTPS-to-proxy 或带用户名密码的代理 URL。
 
-从某个 shell 启动时 `export all_proxy=http://127.0.0.1:<PORT>` 有效。Finder、开始菜单与多数桌面启动器不会继承该变量，因此正式用户的应用流量应优先使用持久化的应用内设置，外部浏览器使用系统代理或 VPN。macOS 12/13 的登录 WebView 也依赖系统代理。
+从某个 shell 启动时 `export all_proxy="http://127.0.0.1:7890"` 有效。Finder、开始菜单与多数桌面启动器不会继承该变量，因此正式用户的应用流量应优先使用持久化的应用内设置，外部浏览器使用系统代理或 VPN。macOS 12/13 的登录 WebView 也依赖系统代理。
 
 清除手动设置会立即重新执行自动探测。连通性测试通过生效的应用路由发送一个有时限的 DeviantArt 请求。它只报告**应用侧**可达性；详细的 socket 错误留在「诊断」中。
 
@@ -40,6 +40,7 @@ description: DAViewer 代理实现机制：优先级链、平台覆盖与维护�
 | Windows | 动态应用代理 | 共享 WebView2 环境 | 同一 WebView2 环境 |
 | macOS 14+ | 动态应用代理 | `WKWebsiteDataStore.proxyConfigurations` | 同一 `WKWebsiteDataStore.proxyConfigurations` |
 | macOS 12/13 | 动态应用代理 | 仅操作系统系统代理 | 仅操作系统系统代理 |
+| Linux | 当前没有构建目标 | — | — |
 
 Windows 的内嵌登录页、授权弹窗、隐藏 WebView 和 Cookie 管理器共用同一 WebView2 环境。系统代理由 WebView2 跟随 Windows 设置，手动代理、环境变量和编译参数指定的代理才使用 `--proxy-server`。内嵌页面等待环境就绪，初始化失败后可用右上角刷新按钮重试。共享数据目录的所有控制器都需要一致的参数和协议注册。
 

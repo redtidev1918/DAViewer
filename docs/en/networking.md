@@ -32,11 +32,11 @@ The App runtime priority is:
 5. direct connection.
 
 The settings screen accepts an HTTP CONNECT proxy as `host:port` or a full URL
-such as `http://127.0.0.1:<PORT>` (`<PORT>` is the HTTP/Mixed listener displayed
-by the user's proxy app). The in-app setting rejects SOCKS, HTTPS-to-proxy, and
+such as `http://127.0.0.1:7890` (replace 7890 with the HTTP/Mixed listener
+port displayed by the proxy app). The in-app setting rejects SOCKS, HTTPS-to-proxy, and
 URLs containing proxy credentials.
 
-`export all_proxy=http://127.0.0.1:<PORT>` works when launching from that shell.
+`export all_proxy="http://127.0.0.1:7890"` works when launching from that shell.
 Finder, Start Menu, and most desktop launchers do not inherit the variable, so
 release users should prefer the persisted App setting for App traffic and a
 system proxy or VPN for external browsers. On macOS 12/13, the sign-in WebView

@@ -1,5 +1,7 @@
 # DAViewer / DAKit joint reliability checkpoint — 2026-10-12
 
+> Historical record: This page describes the October 2026 session-recovery work. It is not a current task or release gate. For maintained guidance, see [Authentication and session recovery](../../en/authentication.md) and [Testing](../../en/TESTING.md).
+
 The user extended this task to both maintained repositories. Preserve the original
 SPEC verbatim; this document records the authorized additive scope. Prioritize
 startup, OAuth, identity and RFY regressions, not unrelated SDK redesign. SDK owns
@@ -50,7 +52,7 @@ old API lower bound merely because workspace resolution hides incompatibility.
   Another session has five uncommitted startup/logout fixes there. Never overwrite
   or commit those implicitly; inspect Git state again before integration.
 - Isolated managed checkout:
-  `C:\Users\12629\.codex\worktrees\daviewer-sdk-integration\DAViewer`, branch
+  `<worktrees>\daviewer-sdk-integration\DAViewer`, branch
   `codex/daviewer-sdk-integration`, base `14797b3aaccab0d9a33624cde2c85a568327edd7`.
   Reviewed copies of those five files are being corrected here without touching
   the main checkout. Preserve original stash and its remote backup.

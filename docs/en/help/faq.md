@@ -17,7 +17,7 @@ Follow the instructions on the DeviantArt page and keep the sign-in window open.
 
 ## "Recommendations need recovery", but Daily Deviations work
 
-Daily Deviations does not need an account. If **For You** needs verification, follow the prompt using the same account. See [Login and account](login-and-account.md).
+Daily Deviations uses app authorization; **For You** requires a verified web session. If the app is authorized, use the same account to verify the web session. See [Login and account](login-and-account.md).
 
 ## Mature content is hidden or blurred
 
@@ -25,13 +25,13 @@ DAViewer follows your DeviantArt account preferences; there is no in-app overrid
 
 ## macOS asks for Keychain permission
 
-DAViewer stores sign-in credentials in the macOS keychain. Choose “Allow” when macOS asks, or “Always Allow” if you do not want to confirm each time.
+DAViewer stores sign-in credentials in the macOS keychain. Confirm the prompt names the DAViewer app you downloaded from the official release page before granting access. The preview package does not guarantee the same signing identity across versions.
 
-## I want to switch accounts
+## Switching accounts {#i-want-to-switch-accounts}
 
 **Log out first, then sign in** with the new account (Settings → Logout). Don't switch accounts via cookie import — it only accepts cookies of the currently signed-in account.
 
-## How do I update the app?
+## App updates {#how-do-i-update-the-app}
 
 - When a new version is out, a "New version available" banner appears above the home feed — tap it to read the notes, then "Download" to open the releases page.
 - Or check manually: **Settings → Check for updates**.
@@ -43,10 +43,10 @@ DAViewer stores sign-in credentials in the macOS keychain. Choose “Allow” wh
 2. Pull down to refresh the list.
 3. **Settings → Clear cache**, then reopen the page (thumbnails re-download; sign-in and favourites are unaffected).
 
-## I hid something by mistake
+## Removing a content filter {#i-hid-something-by-mistake}
 
-Settings → **Content filters** — tap "Unhide" next to the entry. It returns to your lists instantly, no re-downloading needed. See [Content filters](/en/content-filtering.md).
+Settings → **Content filters** — tap "Unhide" next to the entry. Items already loaded can reappear unless another rule still hides them. See [Content filters](/en/content-filtering.md).
 
-## Still stuck?
+## Diagnostics and reporting {#still-stuck}
 
-**Settings → Diagnostics**: view logs, export the last 20 launches (redacted automatically), or tap "Report a problem" to jump to a prefilled GitHub issue.
+**Settings → Diagnostics**: View logs or export up to 20 launches. DAViewer redacts detected sensitive fields; review the export before including it in a GitHub report.

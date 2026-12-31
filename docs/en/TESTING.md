@@ -13,20 +13,32 @@ This page is the canonical entry point for DAViewer's testing strategy: how veri
 
 | Layer | Scope | How it runs |
 | --- | --- | --- |
-| L1 local quality gate | Before every Dart commit | Commands below, identical to CI |
+| L1 local quality gate | Before every Dart commit | The same checks as CI; local commands below |
 | L2 unit / widget tests | `test/` (`*_test.dart`) | `flutter test`; no `integration_test/` yet |
 | L3 CI quality checks | PRs and pushes to `main` | `.github/workflows/ci.yml` |
 | L4 SDK joint verification | PRs touching `lib/**`, `test/**`, `pubspec.*`, build scripts | `.github/workflows/sdk-integration.yml` |
-| L5 three-platform candidate builds | PRs and releases | ReleaseGraph quality matrix; Windows/macOS candidates are actually launched for smoke checks |
+| L5 three-platform candidate builds | Release pipeline and SDK integration candidates | See build and startup-check coverage below |
 | L6 device acceptance | Release candidates | Executed and recorded manually per the [Release gate](release-gate.md) |
 | L7 regression evidence | Behavior changes | New or updated entries in the [Regression catalog](../regressions/README.md) |
 
 ## L1 local quality gate
 
-```shell
+Bash / zsh:
+
+```bash
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze
-flutter test --dart-define=DAVIEWER_VERSION=0.7.0
+release_version=$(python3 -c 'import json; print(json.load(open(".release-please-manifest.json"))["."])')
+flutter test --dart-define="DAVIEWER_VERSION=$release_version"
+```
+
+PowerShell:
+
+```powershell
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+$releaseVersion = (Get-Content .release-please-manifest.json -Raw | ConvertFrom-Json).'.'
+flutter test "--dart-define=DAVIEWER_VERSION=$releaseVersion"
 ```
 
 `DAVIEWER_VERSION` takes the current value from `.release-please-manifest.json` (CI injects it from the same manifest). Omitting it skews the version-dependent update-check test; the automatic update check requires this define, so it cannot be dropped. Full build commands are in [Build notes](build.md).

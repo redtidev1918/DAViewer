@@ -9,9 +9,7 @@ description: How DAViewer centralizes web-session verification, cookie recovery,
 
 ## The problem
 
-Web-session state used to be judged independently by several pages: the Home provider, the sign-in WebView, cookie recovery, and server-side checks each went their own way, causing duplicate requests, duplicate notice banners, and WAF challenge counters being exhausted.
-
-The same root cause produced a second problem: nobody owned the moment a cookie actually became invalid. Verification only happened at startup, when entering the sign-in page, or when some page happened to notice an anomaly itself — so "no notice when a notice was due" kept recurring.
+Before verification was centralized, individual pages made their own checks, which could duplicate requests and notices. The current coordinator schedules checks; the status controller publishes the verification result.
 
 ## Principles
 
@@ -28,14 +26,14 @@ An empty recommendation page left by a startup failure retries once automaticall
 3. Business notices are managed by `AppNoticeController`; session notices derive from the unified session state. The host sits in a per-page overlay inside the Navigator, and pushed pages also provide a restoration entry.
 4. The sign-in page accepts only manual refresh; the app never auto-refreshes a challenge page.
 5. Release update text is guaranteed by per-version Chinese notes and verified by CI.
-6. There is exactly one entry point that may conclude the session expired: `WebSessionCoordinator`. Pages and repositories only report signals or read state; they never draw conclusions themselves.
+6. `WebSessionCoordinator` schedules checks without writing the verification verdict. Pages and repositories report signals or read state.
 7. Only `WebSessionStatusController.applyVerification` may write a conclusion; no trigger path can bypass generation protection.
 
 ## Structure
 
 ```text
 core/auth/web_session_status.dart      state machine + TTL + backoff
-core/auth/web_session_coordinator.dart triggers: response signals, periodic, foreground/background switches
+core/auth/web_session_coordinator.dart triggers: response signals, expiry scheduling, foreground/background switches
 core/auth/media_session_signal.dart    media bridge: 401/403 reporting from the non-shared Dio stack
 core/notice/app_notices.dart           unified notice model
 core/notice/web_session_notice.dart    cross-route dismissal record; cleared after confirmed recovery
@@ -47,7 +45,7 @@ features/home/...                      only consumes state; never calls server v
 
 ## Trigger topology
 
-`WebSessionCoordinator` installs one interceptor on the shared `runtimeProvider.dio` and holds a periodic timer. All triggers funnel into the same verification chain, so "when to check" no longer depends on which page happens to notice an anomaly.
+`WebSessionCoordinator` installs one interceptor on the shared `runtimeProvider.dio` and arms a one-shot timer. Cold startup requests a check when there is no successful verification on record or when that record is at least 24 hours old. Startup and resume scheduling thresholds are not validity windows.
 
 | Trigger | Source | Meaning |
 | --- | --- | --- |
@@ -58,16 +56,16 @@ features/home/...                      only consumes state; never calls server v
 | `media-image-403` / `media-preview-403` / `media-fullscreen-403` | image error callbacks (`CachedNetworkImage`, `Image.network`) | 401/403 from the image stack |
 | `media-video-403` | video player initialization fails | Player error text contains 401/403 |
 | `media-transfer-403` | background download fails | Download failure code contains 401/403 |
-| `periodic` | every 1 minute | Backstop for a dead cookie while endpoints still return 200 |
-| `app-resume` | foreground resume | Re-confirm immediately on return to foreground, bypassing the health cache |
+| `lease-expired` | Healthy lease or transient backoff expires | One foreground check, rearmed as appropriate |
+| `app-resume` | Foreground resume | Check if no successful verification is recorded or the last success is older than six hours; a queued rejection takes priority |
 
 Excluded traffic: CDN / image hosts (a 403 there is a content restriction, not session evidence), the homepage probe used for verification itself (so the chain never observes its own echo), and OAuth endpoints (a refusal points at the API token, not the cookie).
 
-Triggers are cheap; conclusions are expensive. So the trigger layer only merges and throttles: `shouldVerify` requires a declared sign-in and a current state other than `needsLogin`; forced triggers share a 30-second window and reuse any in-flight check; the periodic trigger goes through `check()`, reusing the 5-minute health cache and backoff, while foreground resume forces a re-check like response signals do. Any exception in a trigger is logged and swallowed — it never breaks the business request.
+`shouldVerify` requires a declared sign-in and a current state other than `needsLogin`. Rejection signals reuse in-flight checks and are throttled to a 30-second interval. Normal checks use the five-minute health cache and backoff; media signals do not force a check past a healthy cache. Verification errors are logged without interrupting the original request.
 
-The media stack that bypasses the shared Dio is bridged by `MediaSessionSignal`: image error callbacks, video player failures, and background download failures whose errors "look like 401/403" (the cache manager's `HttpExceptionWithStatus`, or platform exceptions whose error text contains 401/403) are reported into the same verification chain. A blocklisted mature/paid host address is only a signal — the chain re-checks with the server before declaring the cookie dead, so genuinely paid artworks never trigger a sign-in notice. The bridge obeys the same gates: no declared sign-in, `needsLogin`, `locked`, or inside a backoff window means silence; widgets without a `ProviderScope` ancestor (for example error widgets detached from the app) drop the signal silently instead of throwing.
+The media stack that bypasses the shared Dio is bridged by `MediaSessionSignal`: image error callbacks, video player failures, and background download failures whose errors "look like 401/403" (the cache manager's `HttpExceptionWithStatus`, or platform exceptions whose error text contains 401/403) are reported into the same verification chain. Only 401/403 errors attributable to a DeviantArt site host are reported. CDN rejections and unattributed errors do not trigger session verification. A payment restriction alone does not change session state. The bridge obeys the same gates: no declared sign-in, `needsLogin`, `locked`, or inside a backoff window means silence; widgets without a `ProviderScope` ancestor (for example error widgets detached from the app) drop the signal silently instead of throwing.
 
-The only traffic still unable to trigger is the embedded WebView itself (the sign-in page and challenge refreshes); media requests now trigger through the bridge immediately, without waiting for a later web request, the periodic check, or a foreground-resume backstop.
+The Dio interceptor does not observe requests from the embedded sign-in WebView. Media errors enter separately through the bridge, including HTTP errors reported by the desktop video component.
 
 ## States
 
@@ -84,7 +82,7 @@ Server verification is done by `WebSessionVerifier` reading the homepage's `@@pu
 
 Recommendation requests require a server-side sign-in confirmation within its validity window. If the confirmation is missing or older than five minutes, the shared verification chain re-checks first; `needsLogin` blocks the request and offers a sign-in entry. `unknown`, `unverified`, and `unavailable` no longer let personalized requests through; when verification is blocked, the app shows "web session cannot be confirmed" rather than letting generic content impersonate recommendations. A confirmation within its window is reused — page fetches and pull-to-refresh need no repeated probes. A 200 from the recommendation endpoint does not update the session health conclusion; the coordinator keeps re-checking. If the confirmation expires or the account changes while a recommendation request is in flight, its result is rejected too.
 
-Web account identity and recommendation availability are managed separately. `personalizedSessionStatusProvider` retains downgrade evidence from recommendation responses; a `vespa_content_group: 2` cursor in the history triggers "suspected generic fallback", blocking that batch from the cache and offering sign-in and retry entries. It only triggers session re-verification; it does not directly change the global authentication conclusion. A homepage re-confirmation of the same username does not clear this notice; only a new sign-in generation, a successful cookie import, or a later recommendation response without downgrade signals clears it.
+Web account identity and recommendation availability are managed separately. `personalizedSessionStatusProvider` retains downgrade evidence from recommendation responses; `vespa_content_group: 2` is a historical diagnostic signal that also occurs in verified sessions. The app accepts the response for display but does not write it to the personalized cold-start cache. This signal alone does not trigger session verification, a sign-in notice, or a change in session state.
 
 An artwork merely resembling Daily Deviations is not evidence of cookie invalidity. Unknown, missing, or malformed cursors are not classified as generic fallback; the meaning of group 2 comes from historical regression records and still needs continuous checking against real responses. A confirmed web sign-in does not guarantee the recommendation algorithm is personalized either.
 
@@ -100,10 +98,10 @@ The recovery path is a closed loop:
 
 ```text
 trigger → verification chain concludes → needsLogin → AppNoticeHost shows a sign-in entry
-  → /web-login completes sign-in → markHealthy → invalidate affected data → re-request
+  → /web-login completes sign-in → markHealthy → session listeners coordinate feed recovery
 ```
 
-After a successful sign-in, `web_login_screen.dart` calls `markHealthy`, invalidates the personalized feed, and on first confirmation calls `artworkSessionRecoveryProvider` so already-failed detail and media requests are reissued. A notice dismissed during `healthy` counts as expired: returning to `needsLogin` shows it again.
+After same-account web session verification, `web_login_screen.dart` calls `markHealthy` and `artworkSessionRecoveryProvider`. Health and identity listeners coordinate recommendation recovery; the sign-in screen does not directly invalidate the feed provider. A notice dismissed during `healthy` counts as expired: returning to `needsLogin` shows it again.
 
 ## Release notes
 

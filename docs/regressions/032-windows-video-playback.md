@@ -1,5 +1,9 @@
 # REG-032 · Windows video playback and initialization errors
 
+This record covers the Windows video backend in v0.7.5–v0.7.6. Starting in
+v0.7.8, DAViewer uses the system WebView for desktop artwork video playback.
+The module checks below apply only to the historical candidate and release.
+
 **Evidence — Partial.** [Issue #169](https://github.com/redtidev1918/DAViewer/issues/169)
 reports that opening a video artwork in the v0.7.5 Windows ZIP leaves
 the detail view on a loading spinner indefinitely. The Windows plugin

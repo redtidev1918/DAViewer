@@ -35,7 +35,7 @@ machine cannot produce the required evidence.
 | R25 | a first page has one owner: recovery and an explicit retry are one transaction, a user gesture always refetches | Verified | `home_refresh_no_probe_test.dart` (explicit retry → 1 rfy request; pull-to-refresh → exactly one more), `home_pagination_no_auth_damage_test.dart`, and `artwork_feed_controller_test.dart` `first-page ownership (session context)`: same-context repeat refresh is a no-op, rotated CSRF/Cookie refetches, `forceRefresh()` always fetches, failure releases ownership. See [019](019-first-page-request-ownership.md). |
 | R26 | recommendation cache is a preview, never a prerequisite, and never leaves a pending timer | Verified | `home_refresh_no_probe_test.dart` mounts `PersonalizedFeed` with no cache directory and still gets one live request plus real items with no residual timer; cache-backed widget tests inject a temp directory; hydration never marks the first page as fetched, so a cold start always requests live data. See [020](020-personalized-feed-cache.md). |
 | R27 | Android third-party sign-in, OAuth→Web Session handoff, and first personalized-feed request | Partial | The host suite reproduces duplicate home navigation and stale callback selection on the baseline. Real-device rendering and first-visit session recovery are tracked in [REG-030](030-android-social-login-web-session-handoff.md). |
-| R28 | Windows WebView2 proxy startup and OAuth return to the original window | Partial | [REG-031](031-windows-login.md) covers native WebView2 and app_links probes, widget tests and pending packaged sign-in checks. |
+| R28 | Windows WebView2 proxy startup and OAuth return to the original window | Partial | [REG-031](031-windows-login.md) records native probes and widget tests. The [v0.7.5 reporter retest](031-windows-login.md#reporter-retest) verified issues #164 and #165 on the original Windows machine; the external Open DA Viewer prompt and Google return were not verified by that retest. |
 | R29 | Windows video playback and recovery after initialization fails | Partial | [REG-032](032-windows-video-playback.md) covers the widget regression and Windows candidate playback. |
 | R30 | First page retries after a verified cookie rotation | Partial | [REG-033](033-home-first-page-credential-rotation.md); patched Android run pending. |
 
@@ -79,9 +79,11 @@ Personalized recommendation gating: see [REG-016](016-personalized-session-gate.
 Constructed anonymous and challenge responses block requests before generic
 HTTP 200 content can be accepted. The reported live session remains unverified.
 
-Recommendation degradation and recovery: see [REG-017](017-recommendation-capability.md).
-The recorded group-2 signal is handled separately from website identity;
-automated tests cover rejection, recovery, notices, changed cookies and late results.
+Recommendation degradation and recovery: [REG-017](017-recommendation-capability.md)
+records the historical group-2 rejection behavior and its tests. [REG-022](022-degraded-rfy-empty-home.md)
+established that healthy sessions also receive group 2. [REG-024](024-runtime-session-misjudge.md)
+removed that cursor signal as an independent trigger for a warning or forced
+session check. Group 2 alone does not establish the session state.
 
 - Mac run: record actual collections/all request count and caller around the
   favourites/home flows.

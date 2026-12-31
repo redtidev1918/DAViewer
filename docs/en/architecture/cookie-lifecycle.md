@@ -5,6 +5,8 @@ description: Point-in-time audit of web cookie truth sources, write paths, and r
 
 # Web Cookie Lifecycle Audit
 
+> Historical architecture audit. Its verification checklist is not a current release gate. See the maintained [authentication reference](../authentication.md).
+
 ## Truth sources
 
 - **Live cookie store**: the platform WebView `CookieManager` for

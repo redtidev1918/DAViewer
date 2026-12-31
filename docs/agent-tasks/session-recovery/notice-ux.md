@@ -1,5 +1,7 @@
 # Reminder presentation and behavior
 
+> Historical record: This page describes the October 2026 session-recovery work. It is not a current task or release gate. For maintained guidance, see [Authentication and session recovery](../../en/authentication.md) and [Testing](../../en/TESTING.md).
+
 ## User-facing rules
 
 - Use `AppNoticeCard` for persistent service notices and inline recommendation
@@ -40,7 +42,7 @@ personalization, or account identity; recovery removes notices via existing stat
 
 ## 2026-10-14 checkpoint
 
-Workspace `C:\Users\12629\.codex\worktrees\notice-ux\DAViewer`, branch
+Workspace `<worktrees>\notice-ux\DAViewer`, branch
 `codex/notice-ux`, base P0 commit `6a5856a3ad17acb2ce3b63e9d4a6e6337545d166`.
 This isolated UI work does not overwrite zcode's concurrent runtime fixes.
 Integrate after the P0 review; do not copy its old auth source over newer fixes.

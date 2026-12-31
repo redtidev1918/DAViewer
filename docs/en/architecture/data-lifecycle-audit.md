@@ -5,6 +5,8 @@ description: Point-in-time audit of data lifecycle layers across the current cod
 
 # DAViewer Data Lifecycle Audit
 
+> Historical architecture audit. References to the working tree and unfinished work describe the audit baseline, not the current source. See the maintained [architecture reference](../architecture.md).
+
 状态：基于当前工作树代码的审计，不是新架构设计稿。
 
 ## 1. 当前请求触发地图
@@ -18,7 +20,7 @@ UI build/scroll
                   └─ Repository / DataAccess / OfficialApiTransport
 ```
 
-`ref.watch(webSessionProvider)` 已经全部清理为 `ref.read`（执行期读取）。
+`ref.watch(webSessionProvider)` 已在部分调用处改为 `ref.read`（执行期读取）。
 `ref.read(webSessionProvider)` 用于 Home 推荐、Artist、Search、Web Login、Artwork providers。
 
 ## 2. 观察到的 ownership 缺失

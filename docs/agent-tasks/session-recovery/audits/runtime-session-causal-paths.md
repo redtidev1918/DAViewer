@@ -1,5 +1,7 @@
 # 运行期会话误判 / 分页跳登录 —— 因果路径审计（Phase 1）
 
+> 历史记录：以下内容对应 2026 年 10 月的会话恢复排查，不是当前任务或验收要求。当前行为和测试以[认证与会话恢复](../../../authentication.md)及[测试规范](../../../TESTING.md)为准。
+
 日期：2026-10-14。基线：main `5257454`（v0.5.17）。
 任务书：`docs/agent-tasks/session-recovery/RUNTIME-STABILITY-SPEC.md`。
 本文回答一个问题：**已经 healthy 的 Web 会话，在运行期（分页/刷新/详情/前后台切换）

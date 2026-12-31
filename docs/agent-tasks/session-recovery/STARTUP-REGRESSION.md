@@ -1,5 +1,7 @@
 # Android candidate 3d62b45 startup failure
 
+> Historical record: This page describes the October 2026 session-recovery work. It is not a current task or release gate. For maintained guidance, see [Authentication and session recovery](../../en/authentication.md) and [Testing](../../en/TESTING.md).
+
 2026-10-12: user reports the incident phone stuck at restoring login. Home and
 settings cannot be entered. Candidate acceptance FAIL; ten-start acceptance
 paused. PR #96 remains Draft, no merge/formal release. Original Incident

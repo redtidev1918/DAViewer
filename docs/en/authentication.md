@@ -19,7 +19,7 @@ The sections below describe implementation and recovery rules for maintainers.
 
 ## Android recovery transaction
 
-The original v0.5.13 Android incident still has no device acceptance: why `rfy-4` was discarded needs candidate-build logs and cannot be determined from existing ones.
+The v0.5.13 Android incident record did not establish why `rfy-4` was discarded. This is a limitation of that incident record, not a device-acceptance result for the current release.
 
 `WebSessionStatusController` coordinates recovery single-flight across cold start, response signals, foreground resume, and feed refreshes; an account-epoch change invalidates older results, and no cookie, OAuth token, or CSRF value alone grants health. WebView observation is conservative: only an explicit `anonymous` page is sign-out evidence — the first sample never concludes, and sign-out completes only if a corroboration pass stays anonymous, while `confirmed` samples complete immediately so real sign-outs are never delayed. Recommendation requests are owned by `ArtworkFeedController`; a credential rotation the verdict chain has not confirmed is conservatively discarded as `credentials_changed`. Full transaction rules, observer verdict policy, and guards: [REG-021](../regressions/021-android-session-recovery.md) and the `docs/agent-tasks/session-recovery/` archive. The newer Android third-party sign-in white-screen and OAuth/Web Session handoff evidence is tracked in [REG-030](../regressions/030-android-social-login-web-session-handoff.md).
 
@@ -93,10 +93,9 @@ on the provider's page.
   persisted locally and restored at startup) powers the website-only adapters:
   the personalized `rfy/deviations` feed, collection contents, and the artwork
   list in search results (website endpoint `_puppy/dabrowse/search/deviations`
-  first, official `browse/home?q=` as fallback). The signed-in
-  cookies are snapshotted into the app's own storage and re-injected on a cold
-  start when the platform WebView store lost them (e.g. across an app update),
-  so the personalized feed survives without another sign-in.
+  first, official `browse/home?q=` as fallback). Signed-in cookies are
+  snapshotted into the app's own storage and can be restored at cold start if
+  the platform WebView lost them. A restored web session still requires verification.
 
 The web-session cookies, CSRF token and account name use platform secure storage,
 separately from OAuth tokens. On upgrade, the old `web_session.json` is migrated:
@@ -185,7 +184,7 @@ startup readiness only, never session health.
 
 ## Detecting an expired Cookie during use
 
-After startup, session loss has exactly one trigger: `WebSessionCoordinator`. It watches web responses on the shared HTTP client — HTTP 401/403, a redirect that ends on `/users/login`, and a nested `mature_loggedout` entry in the payload — and re-checks once a minute plus immediately whenever the app returns to the foreground, so a dead Cookie that still yields HTTP 200 content is detected too. CDN/image hosts, the verifier's own home probe, and OAuth endpoints are not session evidence. The trigger layer only reports signals; it never decides. An explicit web-login restriction or unexplained blurred preview requests a web-session check even within the five-minute healthy cache. A known payment restriction alone does not request a Cookie check. Concurrent cards share one check; later triggers are throttled to 30 seconds and respect network/challenge backoff. Blur is a reason to verify, not evidence that the Cookie expired. See [web session and notices](../architecture/web-session-and-notices.md) for the topology and exclusions.
+After startup, session loss has exactly one trigger: `WebSessionCoordinator`. It watches web responses on the shared HTTP client — HTTP 401/403, a redirect that ends on `/users/login`, and a nested `mature_loggedout` entry in the payload — The coordinator schedules a one-shot check when the healthy lease or transient backoff expires. On foreground resume, it checks if there is no recorded success or that success is older than six hours. A rejection recorded in the background takes priority. CDN/image hosts, the verifier's own home probe, and OAuth endpoints are not session evidence. The trigger layer only reports signals; it never decides. An explicit web-login restriction or unexplained blurred preview can request a check. Whether it bypasses the five-minute health cache depends on the signal source. A known payment restriction alone does not request a Cookie check. Concurrent cards share one check; later triggers are throttled to 30 seconds and respect network/challenge backoff. Blur is a reason to verify, not evidence that the Cookie expired. See [web session and notices](architecture/web-session-and-notices.md) for the topology and exclusions.
 
 A confirmed anonymous session shows a sign-in action on both the main screen and artwork details. Network failures and challenge pages do not produce an expired-Cookie prompt. A confirmed login clears previous media-resolution markers and reloads detail, extra pages, original-file lookups, and related artwork.
 
@@ -227,7 +226,7 @@ notarization step; a system Keychain prompt may still appear after an update.
 Local `ad-hoc / no TeamIdentifier` is an accepted environment limit. Missing
 paid Developer ID signing does not block a release, but repeated app-side
 Keychain read/write/delete/create cycles require investigation. See the
-[Release gate](../release-gate.md) (Chinese).
+[Release gate](release-gate.md).
 
 The Home **推荐 / For you** tab is the website's personalized `rfy/deviations`
 feed, fetched with the WebView's Cookie and CSRF token. It requires a signed-in
@@ -267,7 +266,7 @@ prevent mixed-account data.
 
 ## Cookie import contract
 
-Steps for viewing, copying, and importing cookies in Settings → **Account cookies** are in the Help Center's [Login and account](help/login-and-account.md). This section keeps the implementation contract only: the dialog prefers the live WebView cookies, falling back to the persisted snapshot when the WebView store cannot be read. Cookies are login credentials; export is a manual, user-initiated copy, the app sends nothing anywhere, and diagnostics/report output never includes cookies.
+Steps for viewing, copying, and importing cookies in Settings → **Account cookies** are in the Help Center's [Login and account](help/login-and-account.md). This section keeps the implementation contract only: the dialog prefers the live WebView cookies, falling back to the persisted snapshot when the WebView store cannot be read. Cookies are login credentials; export is a manual, user-initiated copy, diagnostic exports apply redaction. Do not attach cookies or cookie exports to a diagnostic report.
 
 Import accepts exported JSON, a browser-extension cookie array (non-DeviantArt domains are ignored), or a `name=value; …` Cookie header. It is the most identity-sensitive write in the app and follows a strict one-account rule (`evaluateCookieImportIdentity`):
 

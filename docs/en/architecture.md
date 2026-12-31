@@ -186,9 +186,9 @@ feed error. Each visible attempt owns one OAuth/PKCE transaction and opens the
 official login page in the app's embedded WebView (with a desktop User-Agent).
 DeviantArt's page owns account selection, passwords, registration, social
 providers, and security checks. The `dakit://oauth/callback` is intercepted in
-the WebView and completes that same transaction. The same WebView session also
-supplies the web cookies and CSRF token for website-only adapters, so there is
-no second login.
+the WebView and completes that same transaction. The same WebView can supply cookies and a CSRF token for website adapters. If
+the web session remains unverified after OAuth, the app offers same-account
+verification without discarding the app authorization.
 
 The web session (cookies and CSRF) is verified separately from OAuth. For you
 requires a signed-in web session; a confirmed anonymous session shows recovery
@@ -246,9 +246,8 @@ Some state is deliberately kept client-side and never synced to DeviantArt:
 - **Web-session cookie snapshot** (`core/auth/WebSessionStore`): the signed-in
   deviantart.com cookies are snapshotted alongside the CSRF/username state and
   re-injected on a cold start when the platform WebView store lost them (e.g.
-  across an app update). This keeps the personalized `rfy` feed alive without
-  another sign-in; the snapshot is guarded to the current OAuth account and is
-  not a second identity.
+  across an app update). A restored web session still requires verification. If an OAuth account is
+  present, the web identity must match it.
 - **Theme mode** (`core/theme/ThemeModeController`): system / light / dark, fed
   into the MaterialApp and persisted with the preferences above.
 

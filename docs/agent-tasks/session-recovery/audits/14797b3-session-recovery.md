@@ -1,5 +1,7 @@
 # 14797b3 Android 会话恢复审计(免真机代码审计)
 
+> 历史记录：以下内容对应 2026 年 10 月的会话恢复排查，不是当前任务或验收要求。当前行为和测试以[认证与会话恢复](../../../authentication.md)及[测试规范](../../../TESTING.md)为准。
+
 - **审计对象**:工作区代码 = 提交 `14797b3`(分支 `codex/android-session-recovery`)。审计仅基于亲自读到的代码,未做任何修改、未运行真机。
 - **背景**:v0.5.13 原始故障(OAuth whoami=200 但 Web Session 长时间 unverified、重复 RFY、rfy-4 成功响应被丢弃);候选 `12aaeac` 真机 FAIL(主动退出后重新登录失败:完成 `/_sisu/do/step2` 但 OAuth 回调未见、账号不刷新、不返回首页、RFY 报 Web Session 不可用);候选 `3d62b45` 真机 FAIL(启动卡死);`14797b3` 加入 12s 启动 deadline 门。
 - **判定口径**:OK / DEFECT(P0|P1|P2)/ RISK / CANNOT-DETERMINE。P0=直接造成本次故障级后果;P1=现实可触发路径下破坏核心保证;P2=边角/自限,应修但不阻塞验收。

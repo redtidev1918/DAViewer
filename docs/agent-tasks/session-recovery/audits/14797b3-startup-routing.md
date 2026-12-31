@@ -1,5 +1,7 @@
 # 14797b3 启动门控与路由免真机代码审计
 
+> 历史记录：以下内容对应 2026 年 10 月的会话恢复排查，不是当前任务或验收要求。当前行为和测试以[认证与会话恢复](../../../authentication.md)及[测试规范](../../../TESTING.md)为准。
+
 - 审计对象:提交 `14797b3` "fix(auth): release startup gate and stop unknown-session routing loop"(工作区代码与提交一致,忽略无关 docs 编辑与未跟踪 `clear/`)。
 - 审计方式:只读代码审计,全部结论来自亲自读到的代码。未运行真机,未修改任何代码。
 - 主文件:`lib/features/splash/splash_screen.dart`、`lib/app/router.dart`;状态来源:`lib/core/auth/web_session_status.dart`(`webSessionReadyProvider` 定义于 :22)、`lib/core/auth/auth_controller.dart`、`lib/core/auth/auth_state.dart`、`lib/core/auth/web_session_controller.dart`。

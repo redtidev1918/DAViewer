@@ -17,7 +17,7 @@ DAViewer 使用 DeviantArt 官方 OAuth 会话确认用户身份。应用内 Web
 
 ## Android 恢复事务
 
-v0.5.13 的 Android 原始故障仍未通过实机验收：`rfy-4` 的实际废弃原因需要候选版日志验证，不能从现有日志确定。
+v0.5.13 的 Android 回归记录没有确认 `rfy-4` 被作废的具体原因。这是该次故障的证据边界，不代表当前版本的实机结论。
 
 恢复由 `WebSessionStatusController` 单点协调：冷启动、响应信号、前台恢复与 Feed 刷新共享 single-flight，账号代际变化使旧结果失效；不以 Cookie、OAuth 或 CSRF 单独授予健康状态。WebView 会话观察遵循保守判证：只有页面明确 `anonymous` 才是登出证据，首个样本不定论，复核后仍为匿名才完成登出；`confirmed` 立即完成，真实登出不受延迟影响。推荐请求由 `ArtworkFeedController` 持有所有权，未经判决链确认的凭据轮换按 `credentials_changed` 保守废弃。完整的事务规则、观察器判证与守卫细节见 [REG-021](regressions/021-android-session-recovery.md) 与 `docs/agent-tasks/session-recovery/` 归档。 新增的 Android 第三方登录白屏、OAuth/Web Session 衔接证据与验收门禁见 [REG-030](regressions/030-android-social-login-web-session-handoff.md)。
 
@@ -63,7 +63,7 @@ Token、PKCE 和网页协议解析由 DAKit 负责。TokenStore 写入、世代�
 ## 会话角色
 
 - **OAuth 会话**（安全存储）驱动官方 API：每日作品、作品查询、收藏、关注与下载，以及搜索结果中的用户列表。
-- **网页会话**（WebView 的 Cookie 加 CSRF token 与登录态，本地持久化并在启动时恢复）驱动仅网页可用的适配器：个性化 `rfy/deviations` 信息流、合集内容，以及搜索结果中的作品列表（优先网页端点 `_puppy/dabrowse/search/deviations`，官方 `browse/home?q=` 作为回退）。已登录 Cookie 会快照进应用自身存储，并在冷启动时平台 WebView 存储丢失（例如跨界应用更新）后重新注入，从而不必重新登录也能保住个性化信息流。
+- **网页会话**（WebView 的 Cookie 加 CSRF token 与登录态，本地持久化并在启动时恢复）驱动仅网页可用的适配器：个性化 `rfy/deviations` 信息流、合集内容，以及搜索结果中的作品列表（优先网页端点 `_puppy/dabrowse/search/deviations`，官方 `browse/home?q=` 作为回退）。已登录 Cookie 会快照进应用自身存储，并在冷启动时平台 WebView 存储丢失（例如跨界应用更新）后重新注入。恢复后仍需确认网页会话有效。
 
 网页会话的 Cookie、CSRF 和账号信息使用平台安全存储，独立于 OAuth token。升级时自动迁移应用支持目录内旧的 `web_session.json`：写入安全存储并读回验证后才删除旧文件。存储不可用或数据损坏时保留原凭据供重试，不回退到明文写入。迁移成功前，旧文件仍等同于登录凭据，请勿复制或公开。
 
@@ -125,7 +125,7 @@ headless 探测使用共享观察器的有界窗口，不再靠三次加载停�
 
 ## 使用中发现 Cookie 失效
 
-会话失效的触发点只有一个：`WebSessionCoordinator`。它在共享 HTTP 客户端上观察网页响应——HTTP 401/403、最终落到 `/users/login` 的重定向、响应中嵌套的 `mature_loggedout`——并每分钟复核一次、在应用回到前台时立即复核，因此 Cookie 已死但接口仍返回 HTTP 200 的情况也能被发现。CDN／图片主机、验证用的首页探针与 OAuth 端点不作为会话证据。触发层只上报信号，不产生结论：明确的网页登录限制或原因不明的模糊预览会绕过最近成功的五分钟缓存请求复核，明确的纯付费限制不单独触发 Cookie 校验。同一批卡片共享在途校验，后续触发间隔至少 30 秒，并遵守网络和验证页面的退避状态。模糊图本身不能证明 Cookie 失效；仍由上述服务端验证链判断。拓扑与排除规则见 [网页会话与提醒](architecture/web-session-and-notices.md)。
+会话失效的触发点只有一个：`WebSessionCoordinator`。它在共享 HTTP 客户端上观察网页响应——HTTP 401/403、最终落到 `/users/login` 的重定向、响应中嵌套的 `mature_loggedout`——。协调器在健康确认有效期或临时退避到期时安排一次检查。没有成功记录或上次成功超过 6 小时时，返回前台会触发检查；后台期间积压的拒绝信号优先复查。CDN／图片主机、验证用的首页探针与 OAuth 端点不作为会话证据。触发层只上报信号，不产生结论：明确的网页登录限制或原因不明的模糊预览可提交复核信号；是否绕过五分钟健康缓存由触发来源决定，明确的纯付费限制不单独触发 Cookie 校验。同一批卡片共享在途校验，后续触发间隔至少 30 秒，并遵守网络和验证页面的退避状态。模糊图本身不能证明 Cookie 失效；仍由上述服务端验证链判断。拓扑与排除规则见 [网页会话与提醒](architecture/web-session-and-notices.md)。
 
 确认匿名后，主页面和作品详情页均显示重新登录入口。网络错误或验证页面不会被报成 Cookie 过期。登录页确认会话恢复后，会清除作品媒体的旧解析标记，并重新加载详情、附加图片、原图查询和更多推荐。
 
@@ -179,7 +179,7 @@ token 与恢复存储使用 `DAViewer Account` Keychain 服务；更早的 ad-ho
 
 ## Cookie 导入契约
 
-设置 → **账号 Cookie** 的查看、复制与导入操作步骤见帮助中心[登录与账号](help/login-and-account.md)。本节只描述实现契约：对话框优先使用 WebView 的实时 Cookie，WebView 存储不可读时回退到已持久化的快照；Cookie 等同于登录凭据，导出是用户主动的手动复制，应用不把任何内容发送到别处，诊断/报告输出也从不包含 Cookie。
+设置 → **账号 Cookie** 的查看、复制与导入操作步骤见帮助中心[登录与账号](help/login-and-account.md)。本节只描述实现契约：对话框优先使用 WebView 的实时 Cookie，WebView 存储不可读时回退到已持久化的快照；Cookie 等同于登录凭据，导出是用户主动的手动复制，诊断导出使用脱敏规则，不应附带 Cookie 或 Cookie 导出内容。
 
 导入接受导出的 JSON、浏览器扩展 Cookie 数组（非 DeviantArt 域名会被忽略）或 `name=value; …` 形式的 Cookie 头，是应用中最敏感的写入操作，遵循严格的一账号规则（`evaluateCookieImportIdentity`）：
 
