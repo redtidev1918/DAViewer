@@ -51,6 +51,7 @@ final class _RfyAdapter implements HttpClientAdapter {
   Future<void>? gate;
   void Function()? onFetch;
   int calls = 0;
+  int itemId = 12345;
   final List<String> cursors = <String>[];
 
   @override
@@ -72,8 +73,8 @@ final class _RfyAdapter implements HttpClientAdapter {
         if (nextCursor != null) 'nextCursor': nextCursor,
         'deviations': <Object?>[
           <String, Object?>{
-            'deviationId': 12345,
-            'url': 'https://www.deviantart.com/artist/art/title-12345',
+            'deviationId': itemId,
+            'url': 'https://www.deviantart.com/artist/art/title-$itemId',
             'title': 'Art',
             'author': <String, Object?>{'username': 'artist'},
             'media': <String, Object?>{
@@ -276,6 +277,44 @@ void main() {
     expect(container.read(personalizedFeedProvider).items, hasLength(1));
   });
 
+  test(
+    'first page automatically retries after verified credential rotation',
+    () async {
+      final cookies = _FakeCookieManager();
+      final probe = _HomeProbeAdapter();
+      final rfy = _RfyAdapter();
+      rfy.onFetch = () {
+        if (rfy.calls == 1) cookies.csrfCookie = 'rotated';
+        if (rfy.calls == 2) rfy.itemId = 67890;
+      };
+      final container = feedContainer(rfy, probe, cookies: cookies);
+      // The provider starts its own first load. Join it without a route change
+      // or a user gesture; the first, obsolete response must never be stored.
+      final feed = container.read(personalizedFeedProvider.notifier);
+      await feed.refresh();
+
+      expect(rfy.cursors, ['initial', 'initial']);
+      expect(probe.calls, 1);
+      expect(container.read(personalizedFeedProvider).items, hasLength(1));
+      expect(container.read(artworkStoreProvider)['12345'], isNull);
+      expect(container.read(artworkStoreProvider)['67890'], isNotNull);
+    },
+  );
+
+  test('a second credential rotation stops recovery without publishing either page', () async {
+    final cookies = _FakeCookieManager();
+    final probe = _HomeProbeAdapter();
+    final rfy = _RfyAdapter();
+    rfy.onFetch = () => cookies.csrfCookie = 'rotated-${rfy.calls}';
+    final container = feedContainer(rfy, probe, cookies: cookies);
+    await container.read(personalizedFeedProvider.notifier).refresh();
+
+    expect(rfy.cursors, ['initial', 'initial']);
+    expect(probe.calls, 1);
+    expect(container.read(personalizedFeedProvider).items, isEmpty);
+    expect(container.read(artworkStoreProvider)['12345'], isNull);
+  });
+
   group('Cookie order during verification and RFY', () {
     // Windows R6 (2026-12-19) discarded a successful RFY response for
     // credentials_changed. Model CDP's unordered results independently of
@@ -357,11 +396,12 @@ void main() {
           ..entries = [user, host, csrf, parent];
         final rfy = _RfyAdapter()
           ..onFetch = () => cookies.entries = change.value;
-        final container = feedContainer(
-          rfy,
-          _HomeProbeAdapter(),
-          cookies: cookies,
-        );
+        final probe = _HomeProbeAdapter()
+          ..onFetch = () => cookies.entries = [user, host, parent];
+        if (change.key == 'removed cookie') {
+          probe.onFetch = () => cookies.entries = [user, host, csrf, parent];
+        }
+        final container = feedContainer(rfy, probe, cookies: cookies);
         await container.read(personalizedFeedProvider.notifier).refresh();
 
         final feed = container.read(personalizedFeedProvider);
@@ -396,11 +436,12 @@ void main() {
         final rfy = _RfyAdapter()
           ..gate = gate.future
           ..onFetch = entered.complete;
-        final container = feedContainer(
-          rfy,
-          _HomeProbeAdapter(),
-          cookies: cookies,
-        );
+        final probe = _HomeProbeAdapter();
+        if (!verifiedRotation) {
+          probe.onFetch = () =>
+              cookies.csrfCookie = 'changed-during-verification';
+        }
+        final container = feedContainer(rfy, probe, cookies: cookies);
         final pending = container
             .read(personalizedFeedProvider.notifier)
             .refresh();
