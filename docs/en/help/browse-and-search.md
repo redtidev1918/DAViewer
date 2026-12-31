@@ -32,7 +32,7 @@ Tap the **Search** tab in the bottom navigation.
 
 - Tap the **favourite** (heart) button on an artwork page, or the quick button on any card.
 - Everything you've favourited is under the **Favourites** tab.
-- Favourites require sign-in — they're stored in your DeviantArt account.
+- Sign in to save favourites to your DeviantArt account.
 
 ## Browsing history
 

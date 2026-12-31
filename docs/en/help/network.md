@@ -54,4 +54,4 @@ On launch you may briefly see "Checking DeviantArt connectivity…":
 
 ## Technical details
 
-Per-platform proxy mechanics (WebView2, WKWebsiteDataStore, environment-variable precedence) and the maintainer checklist live in [Networking and proxy internals](/en/networking.md) — not needed for everyday use.
+For WebView2, WKWebsiteDataStore, and environment-variable precedence, see [Networking and proxy internals](/en/networking.md).

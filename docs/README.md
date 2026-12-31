@@ -11,7 +11,7 @@ DAViewer 是面向 Android、macOS 和 Windows 的 DeviantArt 第三方客户端
 
 ## 帮助中心
 
-帮助你安装、使用 DAViewer，以及解决常见问题——按「我想做什么」查找：
+第一次使用，先看安装和快速上手。已经装好应用，可以直接按下面的问题找。
 
 | 我想…… | 页面 |
 | --- | --- |
@@ -21,11 +21,11 @@ DAViewer 是面向 Android、macOS 和 Windows 的 DeviantArt 第三方客户端
 | 搜索、收藏、浏览历史 | [浏览与搜索](help/browse-and-search.md) |
 | 下载作品原图 | [下载与保存](help/download-artwork.md) |
 | 隐藏 AI 作品、标签或画师 | [内容屏蔽](content-filtering.md) |
-| 快速排查各种问题 | [常见问题](help/faq.md) |
+| 解决登录、图片加载或更新问题 | [常见问题](help/faq.md) |
 
 ## 开发者文档
 
-架构、构建、测试与发布维护，面向贡献者与维护者：
+要改代码或准备发版，可以从下表找对应的说明。
 
 | 任务 | 文档 | English |
 | --- | --- | --- |
